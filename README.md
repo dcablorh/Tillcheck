@@ -48,3 +48,9 @@ For a separate example from the market estimate, create a **USD 10.00** request,
 ### Preview freshness
 
 Quotes are never returned after the request expires, including across an in-flight pricing lookup. An indicative market estimate is removed at the earliest invoice, FX, or token-price expiration; token observations remain visible as observations. Refreshing obtains a new estimate only if the payment request is still active. The browser uses time remaining from the server rather than assuming its local clock matches the server. Display copy does not round a positive sub-cent USD estimate down to “USD 0.00.”
+
+### Interface and motion
+
+Merchant, checkout, token safety, fixed-invoice review, and recovery screens share a warm paper/coral palette and an editorial hierarchy. The checkout keeps the merchant’s fiat amount and customer token estimate distinct; route results label insufficient, unknown, covered or expired without treating any as settlement.
+
+The three-dot wave only appears while its task is actually pending (configuration, link creation, copy, token lookup, or route check). Business states are legible without motion. Control feedback uses 180 ms and 2 px, new panels use 240 ms and 6 px, and the wait motif moves 4 px. Reduced-motion preference removes animations and transitions while preserving all status text, focus and functions.
