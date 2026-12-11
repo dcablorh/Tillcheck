@@ -158,12 +158,16 @@ export function buildServer({ mode = 'demo', key, baseUrl = DEFAULT_COINGECKO_BA
   });
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const host = process.env.HOST ?? '127.0.0.1';
+  const host = process.env.HOST
+    || (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
   const port = Number(process.env.PORT ?? 3103);
   const mode = process.env.DATA_MODE ?? 'demo';
+  const baseFromEnv = typeof process.env.COINGECKO_BASE_URL === 'string'
+    ? process.env.COINGECKO_BASE_URL.trim()
+    : '';
   buildServer({
     mode,
     key: process.env.COINGECKO_API_KEY,
-    baseUrl: process.env.COINGECKO_BASE_URL || DEFAULT_COINGECKO_BASE_URL,
+    baseUrl: baseFromEnv || DEFAULT_COINGECKO_BASE_URL,
   }).listen(port, host, () => console.log(`Tillcheck preview at http://${host}:${port}`));
 }
