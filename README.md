@@ -11,13 +11,14 @@ Node 22 or later. The prototype is a dependency-free browser UI and a server-sid
 npm start
 # Open http://127.0.0.1:3103
 npm test
+npm run smoke:live   # fail-closed without COINGECKO_API_KEY; writes artifacts/live-smoke/
 ```
 
 Use **Create preview link** for the default ₦5,000 booking, open the checkout preview, and select **BONK example**. The demo computes a **125,000 BONK** indicative estimate. Choose **Thin pool example** to see why an estimate can be withheld, or **Sparse data example** to see how missing evidence is handled. All figures and token implications in demo mode are invented test fixtures. A copy of the link works from another browser that can reach the same running app; localhost is only reachable on the same device.
 
 ## CoinGecko and Solana
 
-Copy `.env.example` to `.env`, set `DATA_MODE=live`, and supply a CoinGecko Pro/Analyst key with the required endpoint access. Keep the key in `.env` or a server secret store. The app does not return it or replace failed live responses with fixture values.
+Copy `.env.example` to `.env`, set `DATA_MODE=live`, and supply a CoinGecko Pro/Analyst key with the required endpoint access. Keep the key in `.env` or a server secret store. Optional `COINGECKO_BASE_URL` must be an allowlisted CoinGecko root (`pro-api` default; `api.coingecko.com` also allowed). The app does not return the key or replace failed live responses with fixture values. `GET /api/config` reports `hasCoinGeckoKey` only.
 
 - [Simple Price](https://docs.coingecko.com/reference/simple-price): same-anchor SOL prices in USD and the selected fiat produce **implied**, not bank-executable, FX. Merchant prices support NGN, USD, EUR, GBP, and GHS.
 - [Onchain Token Price](https://docs.coingecko.com/reference/onchain-simple-price): supplies price, aggregate reported reserves and, when available, last-trade time for the requested Solana token.

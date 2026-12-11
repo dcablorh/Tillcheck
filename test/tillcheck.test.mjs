@@ -77,6 +77,9 @@ describe('preview server', () => {
       const config = await (await fetch(base+'/api/config')).json();
       assert.equal(config.mode,'live');
       assert.equal(config.key,undefined);
+      assert.equal(config.hasCoinGeckoKey,false);
+      assert.equal(config.coingeckoHost,'pro-api.coingecko.com');
+      assert.equal(config.allowlist.length,2);
       const safety = await fetch(base+'/api/safety?mint='+BONK);
       assert.equal(safety.status,503);
       assert.match(await safety.text(),/server-side CoinGecko Analyst key/);
@@ -93,12 +96,18 @@ describe('preview server', () => {
         address:BONK, name:'Bonk', symbol:'BONK', decimals:5, mint_authority:'no', freeze_authority:'no', is_honeypot:'no',
         holders:{ distribution_percentage:{ top_10:'27' }},
       }}});
-      if (url.includes('/token_price/')) return Response.json({ data:{ attributes:{
-        token_prices:{[BONK]:'0.000025'}, total_reserve_in_usd:{[BONK]:'80000'}, last_trade_timestamp:{[BONK]:String(seconds)},
-      }}});
+      if (url.includes('/token_price/')) {
+        assert.match(url,/include_last_trade_timestamp=true/);
+        assert.match(url,/include_total_reserve_in_usd=true/);
+        return Response.json({ data:{ attributes:{
+          token_prices:{[BONK]:'0.000025'}, total_reserve_in_usd:{[BONK]:'80000'}, last_trade_timestamp:{[BONK]:String(seconds)},
+        }}});
+      }
       return Response.json({ solana:{ usd:180, ngn:288000, last_updated_at:seconds } });
     };
     await run(() => buildServer({ mode:'live', key:'unit-fixture-key', fetcher, now:() => time }), async base => {
+      const config = await (await fetch(base + '/api/config')).json();
+      assert.equal(config.hasCoinGeckoKey,true);
       const { id } = await (await create(base,{ amount:'5000',currency:'NGN' })).json();
       const path = base+'/api/payments/'+id+'/quote?mint='+BONK;
       const q = await (await fetch(path)).json();
@@ -117,6 +126,22 @@ describe('preview server', () => {
       const res = await fetch(base+'/api/safety?mint='+BONK);
       assert.equal(res.status,503);
       assert.doesNotMatch(await res.text(),/example/);
+    });
+  });
+  it('rejects non-allowlisted CoinGecko bases and maps credential failures clearly', async () => {
+    assert.throws(() => buildServer({ mode:'live', key:'k', baseUrl:'https://evil.example/api/v3' }), /allowlisted/);
+    await run(() => buildServer({
+      mode:'live', key:'unit-fixture-key', baseUrl:'https://api.coingecko.com/api/v3',
+      fetcher: async (url, opts) => {
+        assert.equal(opts.headers['x-cg-demo-api-key'],'unit-fixture-key');
+        assert.equal(opts.headers['x-cg-pro-api-key'],undefined);
+        assert.equal(new URL(url).origin,'https://api.coingecko.com');
+        return new Response(null,{ status:401 });
+      },
+    }), async base => {
+      const res = await fetch(base+'/api/safety?mint='+BONK);
+      assert.equal(res.status,503);
+      assert.match(await res.text(),/rejected the API credentials/);
     });
   });
 });
