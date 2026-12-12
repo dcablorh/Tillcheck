@@ -6,7 +6,7 @@ Merchant prices in local fiat; customer inspects a Solana-token estimate and pla
 
 **Settlement status (honest):** wallet connect, Jupiter executable quote, Solana Pay / Blink settle, and merchant USDC receipt are **not built**. This submission ships the fiat request → safety check → indicative estimate path (demo fixtures + fail-closed live adapter). Do not narrate a payment.
 
-**Deploy URL:** none yet — run locally (below). A no-secrets demo publish may be proposed from this branch; until a public URL exists, judges should use Setup.
+**Live demo:** https://tillcheck.vercel.app (`DATA_MODE=live`; the CoinGecko key is held server-side in Vercel env vars). Payment preview links are kept in server memory, so a `/pay/...` link can show "expired" if a request lands on a different serverless instance. Use **Try again** or create a new request.
 
 ---
 
@@ -67,16 +67,21 @@ Devnet / mainnet value is never implied. Preview links are memory-backed (24h TT
 
 ## Screenshots
 
-_Placeholders for submission package (Royale / capture pass):_
+Captured at 1440×900 from the live deploy (https://tillcheck.vercel.app) with live CoinGecko data.
 
-1. **Merchant create** — local fiat amount + shareable preview link  
-   `docs/screenshots/01-merchant-create.png` _(TODO)_
-2. **Customer checkout** — ₦ price + BONK indicative estimate + safety strip  
-   `docs/screenshots/02-checkout-estimate.png` _(TODO)_
-3. **Safety / thin or sparse** — withheld estimate + plain-language flags  
-   `docs/screenshots/03-safety-blocked-or-unknown.png` _(TODO)_
-4. **Live fail-closed (optional)** — live mode without key → clear unavailable message  
-   `docs/screenshots/04-live-fail-closed.png` _(TODO)_
+1. **Merchant create:** GHS 150.00 request + shareable preview link
+   [`01-merchant-create.png`](docs/screenshots/01-merchant-create.png)
+2. **Customer checkout:** GH₵150.00 request, live BONK evidence; estimate withheld because sell restrictions could not be verified
+   [`02-checkout-estimate.png`](docs/screenshots/02-checkout-estimate.png)
+3. **Safety check:** live BONK rows (liquidity, freeze, supply, top-10 holders 40.4%, sell restrictions unverified) → "Not enough data"
+   [`03-safety-blocked-or-unknown.png`](docs/screenshots/03-safety-blocked-or-unknown.png)
+4. **Live fail-closed:** a valid address CoinGecko has no token data for → "CoinGecko has no data for this mint", no estimate
+   [`04-live-fail-closed.png`](docs/screenshots/04-live-fail-closed.png)
+
+![Merchant create](docs/screenshots/01-merchant-create.png)
+![Checkout](docs/screenshots/02-checkout-estimate.png)
+![Safety](docs/screenshots/03-safety-blocked-or-unknown.png)
+![Fail-closed](docs/screenshots/04-live-fail-closed.png)
 
 ---
 
