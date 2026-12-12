@@ -28,26 +28,28 @@ const pending = (node, label, waiting = false) => {
   node.textContent = label;
   if (waiting) node.insertAdjacentHTML('afterbegin', wave);
 };
-const receiptArt = '<div class="receipt-art" aria-hidden="true"><span><small>01 / PRICE</small>Local currency</span><i><span class="arrow-icon"></span></i><span><small>02 / SETTLE</small>USDC on Solana</span></div>';
-const heading = (tag, title, detail, art = '') => `<div class="lead reveal"><span class="eyebrow step-label"><i class="signal" aria-hidden="true"></i>${tag}</span><h1>${title}</h1><p class="lede">${detail}</p><p class="pill mode-pill">${sourceLine()}</p>${art}</div>`;
-const unavailable = (error, home = '/create') => {
+const heading = (title, detail, id) => `<div class="lead reveal"><h1 id="${id}">${title}</h1><p class="lede">${detail}</p><p class="data-mode">${sourceLine()}</p></div>`;
+const unavailable = (error) => {
   document.body.dataset.page = 'error';
   document.title = 'Request unavailable · Tillform';
   const expired = /expired/i.test(error.message);
-  main.innerHTML = `<div class="card narrow reveal"><span class="eyebrow"><i class="signal" aria-hidden="true"></i>${expired ? 'Request expired' : 'Preview unavailable'}</span><h1 tabindex="-1">${expired ? 'This request expired.' : 'Can’t open this page.'}</h1><p class="sub" role="alert">${esc(error.message)}</p><div class="action-row"><button type="button" id="retry-page" class="ghost">Try again</button><a class="button" href="${home}">Create a new request <span class="arrow-icon" aria-hidden="true"></span></a></div></div>`;
-  document.querySelector('#retry-page').addEventListener('click', () => window.location.reload());
+  const recovery = expired
+    ? '<p class="sub">Ask the sender for a new checkout link.</p>'
+    : '<div class="action-row"><button type="button" id="retry-page" class="ghost">Try again</button><a href="/">Back to Tillform</a></div>';
+  main.innerHTML = `<div class="card narrow reveal"><h1 tabindex="-1">${expired ? 'This request expired.' : 'Can’t open this page.'}</h1><p class="sub" role="alert">${esc(error.message)}</p>${recovery}</div>`;
+  document.querySelector('#retry-page')?.addEventListener('click', () => window.location.reload());
   main.querySelector('h1').focus();
 };
 function landing() {
   document.title = 'Tillform · Local prices. Clear checkout.';
   document.body.dataset.page = 'landing';
   main.innerHTML = `<section class="landing-hero reveal" aria-labelledby="landing-title">
-    <div class="hero-meta"><span class="eyebrow"><i class="signal" aria-hidden="true"></i>CHECKOUT FOR SOLANA</span><span class="eyebrow hero-index">FIG. 01 / PRICE → REVIEW</span></div>
+    <h1 id="landing-title">Tillform</h1>
     <div class="hero-grid">
-      <h1 id="landing-title">Local prices.<br>Clear checkout.</h1>
-      <div class="hero-detail"><p>Request a price in your currency. Review the locked USDC amount and check token risks before opening a wallet.</p>
+      <p class="hero-promise">Local prices.<br>Clear checkout.</p>
+      <div class="hero-detail"><p>Set a price in your currency and share a USDC checkout your customer can review before paying.</p>
         <a class="button ghost" href="/create">Create a request <span class="arrow-icon" aria-hidden="true"></span></a>
-        <p class="pill mode-pill" data-landing-mode role="status">Checking data mode…</p>
+        <p class="data-mode" data-landing-mode role="status">Checking data mode…</p>
       </div>
     </div>
   </section>
@@ -55,7 +57,6 @@ function landing() {
     <picture><source media="(max-width: 600px)" srcset="/tillform-skyline-mobile.webp" width="720" height="480">
       <img src="/tillform-skyline.webp" width="1536" height="1024" alt="" fetchpriority="high">
     </picture>
-    <figcaption><span><b aria-hidden="true"></b>01 / SKYLINE STUDY</span><span>LOCAL CURRENCY → USDC ON SOLANA</span></figcaption>
   </figure>
   <section class="system" aria-labelledby="system-title">
     <div class="system-heading"><span class="eyebrow"><i class="signal" aria-hidden="true"></i>HOW IT WORKS</span><h2 id="system-title">See what the checkout asks for.</h2></div>
@@ -66,7 +67,7 @@ function landing() {
     </ol>
   </section>
   <section class="dark-band" aria-labelledby="landing-cta"><div><span class="eyebrow"><i class="signal" aria-hidden="true"></i>START WITH A PRICE</span><h2 id="landing-cta">Create a checkout<br>you can explain.</h2></div>
-    <div class="action-row"><a class="button ghost" href="/create">Create request <span class="arrow-icon" aria-hidden="true"></span></a><a class="button ghost" href="/safety">Check a token <span class="arrow-icon" aria-hidden="true"></span></a></div>
+    <a class="button ghost" href="/create">Start a request <span class="arrow-icon" aria-hidden="true"></span></a>
   </section>`;
 }
 async function api(path, params, signal) {
@@ -99,8 +100,8 @@ function merchant() {
   document.title = 'Create a request · Tillform';
   document.body.dataset.page = 'merchant';
   main.innerHTML = `<div class="layout">
-    ${heading('01 / Merchant', 'Price it in your currency.', 'Set the price in your own currency. Your customer gets a USDC checkout they can review before paying.', receiptArt)}
-    <section class="card reveal" aria-labelledby="create-title"><span class="eyebrow">Request details</span><h2 id="create-title">Create a payment request</h2><p class="sub">Set the amount and currency to get a signed checkout link and locked USDC amount. Creating a link doesn’t charge anyone.</p>
+    ${heading('Create a payment request', 'Get a checkout link with a locked USDC amount. Creating it doesn’t charge anyone.', 'create-title')}
+    <section class="card reveal" aria-labelledby="create-title">
       <form id="create"><div class="grid">
         <div class="field"><label for="amount">Amount</label><input inputmode="decimal" id="amount" name="amount" aria-describedby="err" type="text" value="150" required maxlength="10" autocomplete="off"></div>
         <div class="field"><label for="currency">Currency</label><select id="currency" name="currency">${config.currencies.map(c => `<option ${c === 'GHS' ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
@@ -198,7 +199,6 @@ function attachCheck(path) {
   const result = document.querySelector('#result');
   const button = form.querySelector('button[type=submit]');
   const err = document.querySelector('#err');
-  const empty = document.querySelector('#empty-check');
   let request, quoteTimer, quoteDeadline;
   function refreshExpiry() {
     if (!quoteDeadline || left(quoteDeadline.started, quoteDeadline.duration) > 0) return;
@@ -219,7 +219,6 @@ function attachCheck(path) {
     clearTimeout(quoteTimer);
     status.textContent = '';
     result.replaceChildren();
-    empty.hidden = false;
     err.textContent = '';
     button.disabled = false;
     delete button.dataset.waiting;
@@ -234,7 +233,6 @@ function attachCheck(path) {
     const mint = new FormData(form).get('mint');
     button.disabled = true; button.dataset.waiting = 'true';
     form.setAttribute('aria-busy', 'true');
-    empty.hidden = true;
     pending(status, 'Checking token…', true);
     const started = stamp();
     try {
@@ -265,8 +263,7 @@ function attachCheck(path) {
   });
 }
 function routeReviewPanel() {
-  return `<section class="line" aria-labelledby="route-title">
-    <p class="eyebrow">03 / Fixture only</p><h2 id="route-title">Fixed-invoice route check</h2>
+  return `<details class="line practice"><summary>Practice a route check</summary><div class="practice-content">
     <p class="sub">Try a USD 10.00 invoice with the BONK example. Unlike the market estimate, this practice check compares the route’s minimum output with the invoice amount.</p>
     <form id="route-form">
       <div class="field"><label for="route-case">Practice route</label><select id="route-case" name="scenario">
@@ -280,7 +277,7 @@ function routeReviewPanel() {
     <div id="route-amounts"></div>
     <button type="button" id="review-route" class="full" disabled>Review example</button>
     <p class="sub" id="route-summary" hidden>Review only. This did not send a payment. There is no wallet or transaction.</p>
-  </section>`;
+  </div></details>`;
 }
 const atomicUsdc = (value) => {
   const raw = value.padStart(7, '0');
@@ -368,23 +365,21 @@ function checker(payment) {
   document.title = payment ? 'Checkout · Tillform' : 'Token safety · Tillform';
   document.body.dataset.page = payment ? 'checkout' : 'safety';
   const title = payment
-    ? heading('02 / Customer', 'Review your checkout.', 'Check the amount in the merchant’s currency, then see a token estimate and the risks behind it.')
-    : heading('Field guide / Token safety', 'Know the token first.', 'Review reported Solana token risks in plain language. This check is separate from any payment.');
-  const receipt = payment ? `<div class="receipt reveal"><span class="eyebrow">Request summary</span><h2>Requested amount</h2>
+    ? '<h1 class="checkout-title">Review your checkout.</h1>'
+    : heading('Know the token first.', 'Review reported Solana token risks in plain language. This check is separate from any payment.', 'safety-title');
+  const receipt = payment ? `<section class="receipt reveal" aria-labelledby="requested-label"><h2 id="requested-label" class="eyebrow">Requested amount</h2>
     <p class="amount">${esc(money(payment.minor / 100, payment.currency))} <span class="sub">${esc(payment.currency)}</span></p>
     ${payment.usdcAmount ? `<p class="lock-line">Settles as <strong>${esc(payment.usdcAmount)} USDC</strong> · locked at ${lockSource()}</p>` : ''}
     ${expiryText(payment.expiresAt) ? `<p class="sub">Expires ${esc(expiryText(payment.expiresAt))}.</p>` : ''}
     ${payment.note ? `<p class="break">${esc(payment.note)}</p>` : ''}
     ${config.mode === 'live' ? (payment.solanaPay ? qrBlock(payment.solanaPay, payment.usdcAmount) : '<p class="sub">No settlement wallet on this request, so there is no Solana Pay QR.</p>') : ''}
-    ${walletPanel(payment)}</div>` : '';
+    ${config.mode === 'demo' ? '<p class="data-mode">Demo fixtures · No funds move</p>' : walletPanel(payment)}</section>` : '';
   main.innerHTML = `<div class="layout checkout-layout"><div>${title}${receipt}</div>
     <section class="card reveal" aria-labelledby="check-title">
-      <span class="eyebrow">${payment ? 'Token estimate' : 'Independent check'}</span>
       <h2 id="check-title">${payment ? 'Check a token amount' : 'Token risk check'}</h2>
       <p class="sub">${payment ? 'See an indicative cost. It is not an executable swap or a payment.' : 'A check can flag risk. It cannot prove a token is safe or tradable.'}</p>
       <form id="check">${tokenField()}<button class="full" type="submit">${payment ? 'Preview token estimate' : 'Check token'}</button></form>
       <p class="error" id="err" role="alert"></p><p id="progress" class="status sub" role="status"></p>
-      <div id="empty-check" class="empty-card"><h3>No check yet</h3><p class="sub">Choose a token and run the check to see results here.</p></div>
       <div id="result"></div>
       ${payment && config.mode === 'demo' ? routeReviewPanel() : ''}
       ${payment && config.mode === 'live' ? liveRoutePanel() : ''}
@@ -395,7 +390,6 @@ function checker(payment) {
   if (payment && config.mode === 'live') attachWallet(payment);
 }
 function walletPanel(payment) {
-  if (config.mode === 'demo') return '<div class="wallet-box section-note"><h3>Wallet preview</h3><p class="mode-note">No wallet connection, signature, or settlement check in demo mode.</p></div>';
   return `<div class="wallet-box section-note"><h3>Wallet</h3>
     <div class="action-row"><button type="button" class="ghost sml" id="connect-wallet">Connect Solana wallet</button>${payment.solanaPay ? '<button type="button" class="ghost sml" id="check-settlement">Check settlement</button>' : ''}</div>
     <p class="status sub" id="wallet-status" role="status"></p><div id="settlement-preview"></div><p class="route-status sub" id="settle-status" role="status" hidden></p>
@@ -493,9 +487,10 @@ document.querySelectorAll('.top a[href]').forEach(a => { if (a.getAttribute('hre
 if (path === '/') landing();
 try {
   config = await api('/api/config');
-  const attribution = document.querySelector('.footer [data-source]');
-  if (config.mode === 'demo' && attribution) {
-    attribution.title = 'This preview is using fixtures, not live CoinGecko data';
+  const attribution = document.querySelector('[data-footer-source]');
+  if (config.mode === 'live' && config.hasCoinGeckoKey) {
+    attribution.innerHTML = '<a href="https://www.coingecko.com/en/api" rel="noreferrer">Data by CoinGecko API <span class="arrow-icon" aria-hidden="true"></span></a>';
+    attribution.hidden = false;
   }
   if (path === '/') document.querySelector('[data-landing-mode]').textContent = sourceLine();
   else if (path === '/create') merchant();
@@ -503,6 +498,6 @@ try {
   else if (path.startsWith('/pay/')) checker(await api('/api/payments/' + encodeURIComponent(path.split('/').pop())));
   else unavailable(new Error('This route isn’t available. Start a new request or open a valid checkout link.'));
 } catch (error) {
-  if (path === '/') document.querySelector('[data-landing-mode]').textContent = 'Data mode unavailable · Try again shortly';
+  if (path === '/') document.querySelector('[data-landing-mode]').textContent = 'Data mode unavailable. Reload to try again.';
   else unavailable(error);
 }

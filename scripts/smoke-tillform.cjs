@@ -22,7 +22,7 @@ async function verifyNoOverflow(page) {
   const demo = await binder({ mode: "demo", now: () => now });
   const live = await binder({ mode: "live", fetcher: async () => { throw new Error("Unexpected external network"); } });
   const browser = await chromium.launch({ headless:true, executablePath:process.env.CHROMIUM_PATH,
-    args:["--no-sandbox","--disable-dev-shm-usage"] });
+    args:["--no-sandbox"],ignoreDefaultArgs:process.env.TILLFORM_QA_USE_SHM ? ["--disable-dev-shm-usage"] : [] });
   const owner = await browser.newContext({ viewport:{width:1440,height:1000}, permissions:["clipboard-read","clipboard-write"] });
   const guest = await browser.newContext({ viewport:{width:W,height:860}, isMobile:true, hasTouch:true, deviceScaleFactor:1, reducedMotion:"reduce" });
   const errors = [], outside = [];
@@ -42,12 +42,12 @@ async function verifyNoOverflow(page) {
     landing.on("pageerror",error=>errors.push(error.message));
     landing.on("console",message=>{if (/content security policy/i.test(message.text())) errors.push("CSP violation");});
     await landing.goto(demo.url);
-    await landing.getByRole("heading",{name:"Local prices. Clear checkout."}).waitFor();
+    await landing.getByRole("heading",{name:"Tillform",exact:true}).waitFor();
     await landing.getByText("Demo fixtures · No funds move",{exact:true}).waitFor();
     await landing.waitForFunction(()=>document.querySelector(".skyline img")?.naturalWidth===1536);
     assert.equal(await landing.title(),"Tillform · Local prices. Clear checkout.");
-    assert(await landing.getByRole("link",{name:"Data by CoinGecko API"}).getAttribute("href"));
-    assert.equal(await landing.getByRole("link",{name:"Overview"}).getAttribute("aria-current"),"page");
+    assert.equal(await landing.getByRole("link",{name:"Data by CoinGecko API"}).count(),0);
+    assert.equal(await landing.getByRole("link",{name:"Tillform home"}).getAttribute("aria-current"),"page");
     await landing.keyboard.press("Tab");
     assert.equal(await landing.evaluate(()=>document.activeElement.textContent.trim()),"Skip to content");
     await landing.keyboard.press("Enter");
@@ -59,7 +59,7 @@ async function verifyNoOverflow(page) {
     const mobile = await guest.newPage();
     mobile.on("pageerror",error=>errors.push(error.message));
     await mobile.goto(demo.url);
-    await mobile.getByRole("heading",{name:"Local prices. Clear checkout."}).waitFor();
+    await mobile.getByRole("heading",{name:"Tillform",exact:true}).waitFor();
     await mobile.waitForFunction(()=>document.querySelector(".skyline img")?.naturalWidth===720);
     assert(await mobile.getByRole("link",{name:"Create a request",exact:true}).isVisible());
     assert.equal(await mobile.locator(".landing-hero").evaluate(e=>getComputedStyle(e).animationName),"none");
@@ -124,6 +124,13 @@ async function verifyNoOverflow(page) {
     assert.equal(await mobile.getByText("A live market price was reported.",{exact:true}).count(),0);
     await verifyNoOverflow(mobile);
     await takes(mobile,"04-Tillform-Checkout-Mobile");
+    await mobile.route("**/quote?mint=demo-bonk",route=>route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({error:"Preview temporarily unavailable."})}),{times:1});
+    await mobile.getByRole("button",{name:"Preview token estimate"}).click();
+    await mobile.getByRole("alert").filter({hasText:"Preview temporarily unavailable."}).waitFor();
+    assert(await mobile.getByRole("button",{name:"Preview token estimate"}).isEnabled());
+    await mobile.getByRole("button",{name:"Preview token estimate"}).click();
+    await mobile.getByText("500,000 BONK",{exact:true}).waitFor();
+    assert.equal(await mobile.getByRole("alert").count(),0);
 
     await mobile.getByLabel("Example token").selectOption("demo-thin");
     await mobile.getByRole("button",{name:"Preview token estimate"}).click();
@@ -143,6 +150,15 @@ async function verifyNoOverflow(page) {
     await verifyNoOverflow(mobile);
     await takes(mobile,"05-Tillform-Token-Safety-Mobile");
 
+    const recovery = await guest.newPage();
+    await recovery.route("**/api/config",route=>route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({error:"Connection temporarily unavailable."})}),{times:1});
+    await recovery.goto(demo.url+"/create");
+    await recovery.getByRole("heading",{name:"Can’t open this page."}).waitFor();
+    assert.equal(await recovery.evaluate(()=>document.activeElement.tagName),"H1");
+    await recovery.getByRole("button",{name:"Try again"}).press("Enter");
+    await recovery.getByRole("heading",{name:"Create a payment request"}).waitFor();
+    await recovery.close();
+
     const desktopCheck = await owner.newPage();
     desktopCheck.on("pageerror",error=>errors.push(error.message));
     await desktopCheck.goto(demo.url+href);
@@ -156,15 +172,21 @@ async function verifyNoOverflow(page) {
     const small = await guest.newPage();
     small.on("pageerror",error=>errors.push(error.message));
     await small.setViewportSize({width:320,height:730});
-    for (const [page, heading] of [["/","Local prices. Clear checkout."],["/create","Create a payment request"],[href,"Review your checkout."],["/safety","Know the token first."]]) {
+    for (const [page, heading] of [["/","Tillform"],["/create","Create a payment request"],[href,"Review your checkout."],["/safety","Know the token first."]]) {
       await small.goto(demo.url+page);
       await small.getByRole("heading",{name:heading,exact:true}).waitFor();
       await verifyNoOverflow(small);
+      if (page === href) {
+        assert(!await small.locator("details.practice").evaluate(el=>el.open));
+        assert(await small.locator(".receipt .lock-line").evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));
+        assert(await small.getByText("Demo fixtures · No funds move",{exact:true}).evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));
+      }
     }
     await small.close();
 
     const fixed = await (await fetch(demo.url+"/api/payments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({amount:"10.00",currency:"USD"})})).json();
     await mobile.goto(demo.url+"/pay/"+fixed.id);
+    await mobile.getByText("Practice a route check",{exact:true}).click();
     const route=mobile.locator("#route-form");
     await route.getByRole("button",{name:"Check example route"}).click();
     await mobile.locator("#route-status[data-state='underpayment']").waitFor();
@@ -183,6 +205,7 @@ async function verifyNoOverflow(page) {
     await mobile.goto(demo.url+href);
     await mobile.getByRole("heading",{name:"This request expired."}).waitFor();
     assert.equal(await mobile.getByRole("button",{name:"Preview token estimate"}).count(),0);
+    await mobile.getByText("Ask the sender for a new checkout link.",{exact:true}).waitFor();
     await takes(mobile,"06-Tillform-Expired-Mobile");
     const missing = await mobile.goto(demo.url+"/unknown");
     assert.equal(missing.status(),404);
