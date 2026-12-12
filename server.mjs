@@ -3,7 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { CURRENCIES, InputError, merchantPrice, isMint, classify, indicativeQuote, livePriceValidUntil } from './lib/model.mjs';
-import { fixtureSymbols, makeData, sampleTokens } from './lib/data.mjs';
+import {
+  DEFAULT_COINGECKO_BASE_URL,
+  fixtureSymbols,
+  LIVE_ALLOWLIST,
+  makeData,
+  resolveCoinGeckoBaseUrl,
+  sampleTokens,
+} from './lib/data.mjs';
 import { reviewExample, ROUTE_CASES } from './lib/route-review.mjs';
 
 const assets = new Map([
@@ -18,6 +25,26 @@ const headers = {
   'referrer-policy': 'no-referrer',
   'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
 };
+
+/** Status for smoke/UI — never includes the secret. */
+export function liveStatus(env = process.env) {
+  const key = typeof env.COINGECKO_API_KEY === 'string' ? env.COINGECKO_API_KEY.trim() : '';
+  let baseUrl = DEFAULT_COINGECKO_BASE_URL;
+  let baseOk = true;
+  try {
+    baseUrl = resolveCoinGeckoBaseUrl(env.COINGECKO_BASE_URL || DEFAULT_COINGECKO_BASE_URL);
+  } catch {
+    baseOk = false;
+  }
+  return {
+    mode: env.DATA_MODE === 'live' ? 'live' : 'demo',
+    hasCoinGeckoKey: Boolean(key),
+    baseOk,
+    coingeckoHost: baseOk ? new URL(baseUrl).host : null,
+    allowlist: LIVE_ALLOWLIST.map(({ mint, symbol, label }) => ({ mint, symbol, label })),
+  };
+}
+
 async function body(req) {
   if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] ?? '')) throw new InputError('Send JSON.', 415);
   let size = 0;
@@ -29,12 +56,15 @@ async function body(req) {
   if (size > 2048) throw new InputError('Request too large.', 413);
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new InputError('Invalid request.'); }
 }
-export function buildServer({ mode = 'demo', key, now = Date.now, fetcher } = {}) {
+export function buildServer({ mode = 'demo', key, baseUrl = DEFAULT_COINGECKO_BASE_URL, now = Date.now, fetcher } = {}) {
   if (!['live', 'demo'].includes(mode)) throw new Error('Use DATA_MODE=demo or DATA_MODE=live.');
+  const resolvedBase = resolveCoinGeckoBaseUrl(baseUrl);
+  const apiKey = typeof key === 'string' ? key.trim() : '';
   const requests = new Map();
   const rate = new Map();
-  const getEvidence = makeData({ mode, key, now, fetcher });
+  const getEvidence = makeData({ mode, key: apiKey || undefined, baseUrl: resolvedBase, now, fetcher });
   const live = mode === 'live';
+  const hasCoinGeckoKey = Boolean(apiKey);
   const ttl = 24 * 3600 * 1000;
   const clock = () => new Date(now()).toISOString();
   return createServer(async (req, res) => {
@@ -56,7 +86,14 @@ export function buildServer({ mode = 'demo', key, now = Date.now, fetcher } = {}
         if (window.count > 100) throw new InputError('Too many requests. Try again shortly.', 429);
       }
       if (method === 'GET' && path === '/api/config') {
-        return reply(200, { mode, currencies: CURRENCIES, samples: sampleTokens(mode) });
+        return reply(200, {
+          mode,
+          currencies: CURRENCIES,
+          samples: sampleTokens(mode),
+          hasCoinGeckoKey: live ? hasCoinGeckoKey : false,
+          coingeckoHost: live ? new URL(resolvedBase).host : null,
+          allowlist: live ? LIVE_ALLOWLIST.map(({ mint, symbol, label }) => ({ mint, symbol, label })) : [],
+        });
       }
       if (method === 'POST' && path === '/api/payments') {
         const price = merchantPrice(await body(req));
@@ -121,8 +158,16 @@ export function buildServer({ mode = 'demo', key, now = Date.now, fetcher } = {}
   });
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const host = process.env.HOST ?? '127.0.0.1';
+  const host = process.env.HOST
+    || (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
   const port = Number(process.env.PORT ?? 3103);
-  buildServer({ mode: process.env.DATA_MODE, key: process.env.COINGECKO_API_KEY })
-    .listen(port, host, () => console.log(`Tillcheck preview at http://${host}:${port}`));
+  const mode = process.env.DATA_MODE ?? 'demo';
+  const baseFromEnv = typeof process.env.COINGECKO_BASE_URL === 'string'
+    ? process.env.COINGECKO_BASE_URL.trim()
+    : '';
+  buildServer({
+    mode,
+    key: process.env.COINGECKO_API_KEY,
+    baseUrl: baseFromEnv || DEFAULT_COINGECKO_BASE_URL,
+  }).listen(port, host, () => console.log(`Tillcheck preview at http://${host}:${port}`));
 }

@@ -325,7 +325,10 @@ function checker(payment) {
 }
 try {
   config = await api('/api/config');
-  document.querySelector('.footer a').textContent = config.mode === 'live' ? 'Data by CoinGecko API' : 'CoinGecko API · live adapter';
+  document.querySelector('.footer a').textContent = 'Data by CoinGecko API';
+  if (config.mode === 'demo') {
+    document.querySelector('.footer a').title = 'Demo fixtures until live CoinGecko credentials are configured';
+  }
   const path = window.location.pathname;
   document.querySelectorAll('nav a').forEach(a => { if (a.getAttribute('href') === path) a.setAttribute('aria-current', 'page'); });
   if (path === '/safety') checker(null);

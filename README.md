@@ -1,41 +1,110 @@
 # Tillcheck
-**Long Tail · Consumer Apps · Local development preview**
 
-Give a customer a price in your currency, then let them inspect a Solana-token estimate and see reported token risks before they make a decision. This is an independent web product, not Porps or the Seeker entry.
+**Long Tail · Consumer Apps** · Any-token local-fiat checkout preview + pre-swap safety check
 
-## Run
+Merchant prices in local fiat; customer inspects a Solana-token estimate and plain-language risk rows before deciding. Independent greenfield product — not Porps, not the Seeker APK.
 
-Node 22 or later. The prototype is a dependency-free browser UI and a server-side Node HTTP app. No wallet or API key is needed for the default demo.
+**Settlement status (honest):** wallet connect, Jupiter executable quote, Solana Pay / Blink settle, and merchant USDC receipt are **not built**. This submission ships the fiat request → safety check → indicative estimate path (demo fixtures + fail-closed live adapter). Do not narrate a payment.
+
+**Deploy URL:** none yet — run locally (below). A no-secrets demo publish may be proposed from this branch; until a public URL exists, judges should use Setup.
+
+---
+
+## Setup
+
+Node.js **22+**. No packages to install. No API key needed for the default **demo** path.
 
 ```sh
+cp .env.example .env   # optional; defaults are demo + empty secrets
+npm test
 npm start
 # Open http://127.0.0.1:3103
-npm test
+npm run smoke:live     # fail-closed without COINGECKO_API_KEY; writes artifacts/live-smoke/
 ```
 
-Use **Create preview link** for the default ₦5,000 booking, open the checkout preview, and select **BONK example**. The demo computes a **125,000 BONK** indicative estimate. Choose **Thin pool example** to see why an estimate can be withheld, or **Sparse data example** to see how missing evidence is handled. All figures and token implications in demo mode are invented test fixtures. A copy of the link works from another browser that can reach the same running app; localhost is only reachable on the same device.
+Quick demo path:
 
-## CoinGecko and Solana
+1. **Create preview link** with default ₦5,000 (or another supported fiat).
+2. Open the checkout link → choose **BONK example** → see indicative **125,000 BONK** + risk rows.
+3. Switch to **Thin pool** / **Sparse data** to see withheld estimates and unknown evidence.
+4. Optional: **USD 10.00** request → **Fixed-invoice route check** fixtures (not Jupiter).
 
-Copy `.env.example` to `.env`, set `DATA_MODE=live`, and supply a CoinGecko Pro/Analyst key with the required endpoint access. Keep the key in `.env` or a server secret store. The app does not return it or replace failed live responses with fixture values.
+All demo figures are invented fixtures. Live mode never substitutes them when CoinGecko is missing or incomplete.
 
-- [Simple Price](https://docs.coingecko.com/reference/simple-price): same-anchor SOL prices in USD and the selected fiat produce **implied**, not bank-executable, FX. Merchant prices support NGN, USD, EUR, GBP, and GHS.
-- [Onchain Token Price](https://docs.coingecko.com/reference/onchain-simple-price): supplies price, aggregate reported reserves and, when available, last-trade time for the requested Solana token.
-- [Token Info](https://docs.coingecko.com/reference/token-info-contract-address): checks controls and reported holder concentration for the same full mint. A structurally valid Solana address still needs provider evidence; it is not automatically an SPL mint.
-- Live results cite endpoint plus retrieval time. Estimates are withheld when timestamps are stale/missing or any required safety evidence is unknown or blocked. Even “No major flags in this check” does not mean a token is safe or routable. Rules are prototype policy, not a risk certification.
-- The adapter was tested against documented response shapes with mocked responses, including upstream rate limits. **No authenticated provider request has been verified.**
+---
+
+## How CoinGecko API is used
+
+Server-only BFF in `lib/data.mjs` (key never in the browser / `NEXT_PUBLIC_` / `VITE_`).
+
+| Need | Endpoint family | Checkout use |
+|------|-----------------|--------------|
+| Implied FX | [`/simple/price`](https://docs.coingecko.com/reference/simple-price) (`solana` → `usd,ngn,eur,gbp,ghs`) | Merchant fiat → USD for indicative estimate |
+| Token spot + reserves | [Onchain token price](https://docs.coingecko.com/reference/onchain-simple-price) | Customer mint price, aggregate reserves, last-trade freshness |
+| Controls / holders | [Token Info](https://docs.coingecko.com/reference/token-info-contract-address) | Mint/freeze, honeypot flag, top-10 concentration → plain-language safety rows |
+
+**Live rules:** allowlisted `COINGECKO_BASE_URL` only; Pro uses `x-cg-pro-api-key`, demo host uses `x-cg-demo-api-key`; 30s cache; citations include endpoint + `fetchedAt`. Missing key, 401/403, rate limits, stale/missing timestamps, or incomplete safety evidence → **fail closed** (HTTP 503 or no estimate) — never invent scores or quotes.
+
+`GET /api/config` reports `hasCoinGeckoKey` (boolean only). Attribution on screen: **Data by CoinGecko API**.
+
+Without `COINGECKO_API_KEY`, `npm run smoke:live` proves credential fail-closed only. Authenticated live NGN/BONK quotes are deferred until a Pro/Analyst key is bound.
+
+---
+
+## How Solana is used
+
+| Piece | Status |
+|-------|--------|
+| Mint validation | Full base58 32-byte address check before live lookup |
+| Allowlist demos | BONK + Wrapped SOL mints for live UI shortcuts |
+| Network | Read-only CoinGecko **solana** onchain paths (no RPC writes in this build) |
+| Wallet / Jupiter / Solana Pay / Blinks | **Not built** — no signing, no swap tx, no settle |
+| Fixed-invoice route panel | **Fixture-only** model of ExactIn min-out coverage (demo mode); not a Jupiter call |
+
+Devnet / mainnet value is never implied. Preview links are memory-backed (24h TTL) and disappear on restart.
+
+---
+
+## Screenshots
+
+_Placeholders for submission package (Royale / capture pass):_
+
+1. **Merchant create** — local fiat amount + shareable preview link  
+   `docs/screenshots/01-merchant-create.png` _(TODO)_
+2. **Customer checkout** — ₦ price + BONK indicative estimate + safety strip  
+   `docs/screenshots/02-checkout-estimate.png` _(TODO)_
+3. **Safety / thin or sparse** — withheld estimate + plain-language flags  
+   `docs/screenshots/03-safety-blocked-or-unknown.png` _(TODO)_
+4. **Live fail-closed (optional)** — live mode without key → clear unavailable message  
+   `docs/screenshots/04-live-fail-closed.png` _(TODO)_
+
+---
+
+## ≤3 min demo script (fail-closed honest)
+
+See [docs/demo-script.md](docs/demo-script.md). Summary:
+
+| Time | Beat |
+|------|------|
+| 0:00–0:20 | Problem: merchant thinks in naira; customer holds random Solana tokens |
+| 0:20–0:50 | Create ₦5,000 request → share link |
+| 0:50–1:30 | Customer opens link → BONK example estimate + risk rows; **Data by CoinGecko API** footer |
+| 1:30–2:10 | Thin pool / sparse data → estimate withheld; unknown ≠ safe |
+| 2:10–2:40 | State settle is **not** built; live path fail-closes without Analyst key (optional `smoke:live` / live mode) |
+| 2:40–3:00 | Recap: CoinGecko prices + guards the preview; Solana mint identity; no fake receipt |
+
+---
 
 ## What is and is not built
 
-- **Built:** shareable request with local fiat price; phone-sized customer preview; independent risk page; conservative thin liquidity and missing data handling; rational decimal arithmetic for indicative pricing; CoinGecko adapter with request-time citations, 30-second cache and concurrency limit.
-- **Not built:** wallet balances, Jupiter executable quote or routing, Solana Actions/Blinks, wallet signing, funds transfer, merchant USDC settlement, confirmed receipt, hosted URL or video. There is no transaction endpoint or fake receipt. Aggregate reserves are not proof of execution, and the estimate omits network fees and slippage.
-- Uses memory storage with a 24-hour TTL. Links disappear on server restart and notes are visible to anyone with the link. The prototype binds to loopback by default; add durable storage, authorization and production quota controls before making it public.
+- **Built:** shareable local-fiat request; phone-sized checkout; safety page; thin liquidity / missing-data handling; rational indicative pricing; CoinGecko live adapter (fail-closed); fixture route-min coverage QA; smoke:live evidence.
+- **Not built:** wallet balances, Jupiter route, Actions/Blinks, signing, USDC settlement, confirmed receipt, public video, Earn form submit.
 
-See [the short walkthrough](docs/demo-script.md) for the current preview. Product requirements: [track 03](https://github.com/RicheySon/ideas/tree/9e24dd4f56162eb106230d18ebe5fa57dfd7eab8/tracks/03-consumer-pay-and-check).
+Product contract: [track 03](https://github.com/RicheySon/ideas/tree/9e24dd4f56162eb106230d18ebe5fa57dfd7eab8/tracks/03-consumer-pay-and-check).
 
-## Fixed-invoice route checks (fixture only)
+### Fixed-invoice route checks (fixture only)
 
-For a separate example from the market estimate, create a **USD 10.00** request, choose **BONK example**, and run the **Fixed-invoice route check**. The three fixtures are:
+Create a **USD 10.00** request, choose **BONK example**, run **Fixed-invoice route check**:
 
 | Case | Expected USDC | Minimum USDC | Demo behavior |
 | --- | ---: | ---: | --- |
@@ -43,14 +112,8 @@ For a separate example from the market estimate, create a **USD 10.00** request,
 | Minimum covers the invoice | 10.08 | 10.00 | Review the example, no funds move |
 | Minimum is unknown | n/a | unknown | Review disabled |
 
-[Jupiter Swap V2 Order documentation](https://developers.jup.ag/docs/api-reference/swap/order) describes an ExactIn order, with separate expected output and slippage-adjusted minimum output (`otherAmountThreshold`). Tillcheck models that shape without calling Jupiter. It compares whole USDC atomic units (6 decimals). It does not use rounded display numbers, the indicative CoinGecko market estimate, or the expected output to decide coverage. An unverified, expired, malformed, mismatched, or incomplete route cannot be reviewed. The fixture binds the USD price snapshot, request ID and expiry, BONK input mint, USDC output mint, and exact input units. Cases expire after 30 seconds or at the invoice expiry, whichever comes first; changing token or practice route removes the earlier result. A review never implies a payment, actual routing, or settlement, and there is no live-mode route endpoint. These checks are local fixture QA, not proof of eligibility or an executable quote.
+Models [Jupiter Swap V2 Order](https://developers.jup.ag/docs/api-reference/swap/order) ExactIn shape without calling Jupiter. Not proof of live routing.
 
 ### Preview freshness
 
-Quotes are never returned after the request expires, including across an in-flight pricing lookup. An indicative market estimate is removed at the earliest invoice, FX, or token-price expiration; token observations remain visible as observations. Refreshing obtains a new estimate only if the payment request is still active. The browser uses time remaining from the server rather than assuming its local clock matches the server. Display copy does not round a positive sub-cent USD estimate down to “USD 0.00.”
-
-### Interface and motion
-
-Merchant, checkout, token safety, fixed-invoice review, and recovery screens share a warm paper/coral palette and an editorial hierarchy. The checkout keeps the merchant’s fiat amount and customer token estimate distinct; route results label insufficient, unknown, covered or expired without treating any as settlement.
-
-The three-dot wave only appears while its task is actually pending (configuration, link creation, copy, token lookup, or route check). Business states are legible without motion. Control feedback uses 180 ms and 2 px, new panels use 240 ms and 6 px, and the wait motif moves 4 px. Reduced-motion preference removes animations and transitions while preserving all status text, focus and functions.
+Quotes never return after request expiry. Live estimates drop at the earliest invoice / FX / token-price deadline. Browser uses server-reported remaining time.
