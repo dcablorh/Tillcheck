@@ -1,10 +1,10 @@
-# Tillcheck
+# Tillform (formerly Tillcheck)
 
 **Long Tail · Consumer Apps** · Any-token local-fiat checkout with a pre-swap safety check ("Pay & Check")
 
 A merchant prices in local fiat (GHS, NGN, USD, EUR, GBP). Tillcheck locks the invoice to USDC at the live CoinGecko rate, gives the customer a Solana Pay QR, and before they swap any Solana token it shows plain-language risk evidence, a live market estimate, and a live route check that blocks swaps whose guaranteed minimum would underpay the merchant.
 
-**Live demo:** https://tillcheck.vercel.app (`DATA_MODE=live`; the CoinGecko key stays server-side in Vercel env vars). Data by CoinGecko API.
+**Hosted demo:** https://tillcheck.vercel.app (`DATA_MODE=live`; the CoinGecko key stays server-side in Vercel env vars). This host may still display the earlier Tillcheck interface. To open the Tillform redesign on `main`, run the local setup below and start at `/` or `/create`. Data by CoinGecko API.
 
 ---
 
@@ -77,7 +77,7 @@ Prices are dated by CoinGecko's last trade time when present, otherwise by fetch
 
 ## Screenshots
 
-Captured at 1440×900 from https://tillcheck.vercel.app with live CoinGecko and Jupiter data (Dec 12, 2026).
+These archived 1440×900 screenshots show the earlier Tillcheck interface on the hosted demo (December 12, 2026), not the Tillform redesign.
 
 1. **Merchant create:** GH₵150.00 locked to USDC, signed link + Solana Pay QR — [`01-merchant-create.png`](docs/screenshots/01-merchant-create.png)
 2. **Checkout estimate:** live BONK estimate with evidence rows — [`02-checkout-estimate.png`](docs/screenshots/02-checkout-estimate.png)
