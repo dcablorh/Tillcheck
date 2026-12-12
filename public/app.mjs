@@ -58,14 +58,14 @@ function merchant() {
   document.title = 'Create a request · Tillcheck';
   main.innerHTML = `<div class="layout">
     ${heading('01 / Merchant', 'Price it in your currency.', 'Set the amount you want. Your customer can check a token estimate and see potential risks before any payment.', receiptArt)}
-    <section class="card reveal" aria-labelledby="create-title"><span class="eyebrow">Request details</span><h2 id="create-title">Create a payment request</h2><p class="sub">This creates a preview link, not a bill or payment.</p>
+    <section class="card reveal" aria-labelledby="create-title"><span class="eyebrow">Request details</span><h2 id="create-title">Create a payment request</h2><p class="sub">Creates a signed checkout link locked to USDC. Nothing is charged until the customer pays.</p>
       <form id="create"><div class="grid">
         <div class="field"><label for="amount">Amount</label><input inputmode="decimal" id="amount" name="amount" aria-describedby="err" type="text" value="150" required maxlength="10" autocomplete="off"></div>
         <div class="field"><label for="currency">Currency</label><select id="currency" name="currency">${config.currencies.map(c => `<option ${c === 'GHS' ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
       </div>
       <div class="field"><label for="note">Note <span class="sub">(optional)</span></label><input id="note" name="note" maxlength="120" placeholder="e.g. Studio booking" aria-describedby="note-hint"><small id="note-hint" class="sub">Visible to anyone with the link. Don’t include personal information.</small></div>
       <div class="field"><label for="wallet">Settlement wallet <span class="sub">(optional)</span></label><input id="wallet" name="wallet" maxlength="44" autocomplete="off" spellcheck="false" placeholder="Solana address that receives USDC" aria-describedby="wallet-hint"><small id="wallet-hint" class="sub">Adds a Solana Pay QR for the locked USDC amount.</small></div>
-      <button class="full">Create preview link</button></form><p class="error" id="err" role="alert"></p><p class="status sub" id="create-progress" role="status"></p>
+      <button class="full">Create checkout link</button></form><p class="error" id="err" role="alert"></p><p class="status sub" id="create-progress" role="status"></p>
       <div class="share-card reveal" id="link-card" hidden><h3>Checkout link ready</h3><p class="lock-line" id="lock-line"></p><div id="link-qr"></div><p class="break"><a id="checkout-link" href="/">Open checkout</a></p><div class="action-row"><button class="ghost" type="button" id="copy">Copy link</button></div><p role="status" class="status sub" id="copy-status"></p><p class="sub">Signed link: opens on any server for 24 hours, with no database.</p></div>
     </section></div>`;
   const form = document.querySelector('#create');
