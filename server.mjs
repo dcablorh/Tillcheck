@@ -1,8 +1,11 @@
 import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { CURRENCIES, InputError, merchantPrice, isMint, classify, indicativeQuote, livePriceValidUntil } from './lib/model.mjs';
+import { CURRENCIES, InputError, merchantPrice, isMint, classify, indicativeQuote, livePriceValidUntil, requiredUsdcAtomic, fmtUnits } from './lib/model.mjs';
+import { openPayment, resolveLinkSecret, signPayment } from './lib/link-token.mjs';
+import { qrSvg, referenceFor, solanaPayUrl } from './lib/solana-pay.mjs';
+import { liveRouteReview, ROUTE_BUFFERS } from './lib/live-route.mjs';
+import { checkSettlement, DEFAULT_SOLANA_RPC } from './lib/settlement.mjs';
 import {
   DEFAULT_COINGECKO_BASE_URL,
   fixtureSymbols,
@@ -17,8 +20,9 @@ const assets = new Map([
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
-const paymentPath = /^\/pay\/[0-9a-f-]{36}$/;
-const apiPaymentPath = /^\/api\/payments\/([0-9a-f-]{36})(?:\/(quote|route-review))?$/;
+const TOKEN_PATTERN = '[A-Za-z0-9_-]{16,900}\\.[A-Za-z0-9_-]{22}';
+const paymentPath = new RegExp('^/pay/' + TOKEN_PATTERN + '$');
+const apiPaymentPath = new RegExp('^/api/payments/(' + TOKEN_PATTERN + ')(?:/(quote|route-review|route|settlement))?$');
 const headers = {
   'cache-control': 'no-store',
   'x-content-type-options': 'nosniff',
@@ -56,17 +60,25 @@ async function body(req) {
   if (size > 2048) throw new InputError('Request too large.', 413);
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new InputError('Invalid request.'); }
 }
-export function buildServer({ mode = 'demo', key, baseUrl = DEFAULT_COINGECKO_BASE_URL, now = Date.now, fetcher } = {}) {
+export function buildServer({ mode = 'demo', key, baseUrl = DEFAULT_COINGECKO_BASE_URL, now = Date.now, fetcher, linkSecret, solanaRpcUrl } = {}) {
   if (!['live', 'demo'].includes(mode)) throw new Error('Use DATA_MODE=demo or DATA_MODE=live.');
   const resolvedBase = resolveCoinGeckoBaseUrl(baseUrl);
   const apiKey = typeof key === 'string' ? key.trim() : '';
-  const requests = new Map();
   const rate = new Map();
+  const secret = resolveLinkSecret({ secret: linkSecret, key: apiKey });
+  const net = fetcher ?? fetch;
+  const rpcUrl = typeof solanaRpcUrl === 'string' && /^https:\/\//.test(solanaRpcUrl.trim()) ? solanaRpcUrl.trim() : DEFAULT_SOLANA_RPC;
   const getEvidence = makeData({ mode, key: apiKey || undefined, baseUrl: resolvedBase, now, fetcher });
   const live = mode === 'live';
   const hasCoinGeckoKey = Boolean(apiKey);
-  const ttl = 24 * 3600 * 1000;
-  const clock = () => new Date(now()).toISOString();
+  const open = (token) => openPayment(token, { secret, now: now() });
+  function withPay(payment) {
+    const usdcAmount = payment.usdcAtomic ? fmtUnits(BigInt(payment.usdcAtomic), 6) : null;
+    if (!payment.wallet || !payment.usdcAtomic) return { ...payment, usdcAmount, solanaPay: null };
+    const reference = referenceFor(payment.id, secret);
+    const url = solanaPayUrl({ recipient: payment.wallet, usdcAtomic: payment.usdcAtomic, reference, message: payment.note || 'Tillcheck checkout' });
+    return { ...payment, usdcAmount, solanaPay: { url, reference, recipient: payment.wallet, svg: qrSvg(url) } };
+  }
   return createServer(async (req, res) => {
     function reply(status, value, type = 'application/json; charset=utf-8') {
       res.writeHead(status, { ...headers, 'content-type': type });
@@ -93,36 +105,59 @@ export function buildServer({ mode = 'demo', key, baseUrl = DEFAULT_COINGECKO_BA
           hasCoinGeckoKey: live ? hasCoinGeckoKey : false,
           coingeckoHost: live ? new URL(resolvedBase).host : null,
           allowlist: live ? LIVE_ALLOWLIST.map(({ mint, symbol, label }) => ({ mint, symbol, label })) : [],
+          routeBuffers: ROUTE_BUFFERS,
         });
       }
       if (method === 'POST' && path === '/api/payments') {
         const price = merchantPrice(await body(req));
-        for (const [id, item] of requests) if (item.expiresAt <= now()) requests.delete(id);
-        if (requests.size >= 5000) throw new InputError('The demo has reached its request limit.', 503);
-        const id = randomUUID();
-        const item = { ...price, id, createdAt: clock(), expiresAt: now() + ttl };
-        requests.set(id, item);
-        return reply(201, item);
+        const { fx } = await getEvidence.fx();
+        const at = now();
+        if (live && livePriceValidUntil(fx, { lastTradeAt: at / 1000 }, at) === null) {
+          throw new InputError('CoinGecko FX is stale or undated, so the invoice could not be locked to USDC. Try again shortly.', 503);
+        }
+        const usdcAtomic = requiredUsdcAtomic(price, fx);
+        if (!usdcAtomic) throw new InputError('CoinGecko FX for this currency is unavailable. No request was created.', 503);
+        const id = signPayment(price, { secret, now: at, usdcAtomic, fxAt: Number.isFinite(Number(fx?.last_updated_at)) ? Number(fx.last_updated_at) : undefined });
+        return reply(201, withPay(open(id)));
       }
       const paymentMatch = apiPaymentPath.exec(path);
       if (method === 'GET' && paymentMatch && !paymentMatch[2]) {
-        const item = requests.get(paymentMatch[1]);
-        if (!item || item.expiresAt <= now()) throw new InputError('This request expired or does not exist. Ask the merchant for a new one.', 404);
-        return reply(200, item);
+        return reply(200, withPay(open(paymentMatch[1])));
       }
       if (method === 'GET' && paymentMatch?.[2] === 'route-review' && !live) {
-        const item = requests.get(paymentMatch[1]);
+        const item = open(paymentMatch[1]);
         const at = now();
-        if (!item || item.expiresAt <= at) throw new InputError('This request expired or does not exist.', 404);
         const mint = url.searchParams.get('mint');
         const scenario = url.searchParams.get('scenario');
         if (!fixtureSymbols.has(mint) || !ROUTE_CASES.includes(scenario)) throw new InputError('Choose an example token and practice route.');
         const result = reviewExample(item, mint, scenario, at);
         return reply(200, { ...result, mode:'fixture', validForMs:result.expiresAt ? result.expiresAt - at : 0 });
       }
+      if (method === 'GET' && paymentMatch?.[2] === 'settlement') {
+        const item = open(paymentMatch[1]);
+        const result = await checkSettlement({ fetcher: net, rpcUrl, reference: referenceFor(item.id, secret), recipient: item.wallet, usdcAtomic: item.usdcAtomic });
+        return reply(200, { ...result, checkedAt: new Date(now()).toISOString(), cluster: 'mainnet-beta' });
+      }
+      if (method === 'GET' && paymentMatch?.[2] === 'route' && live) {
+        const item = open(paymentMatch[1]);
+        const mint = url.searchParams.get('mint')?.trim() ?? '';
+        if (!isMint(mint)) throw new InputError('Enter a valid Solana mint address.');
+        const bufferKey = url.searchParams.get('buffer') ?? '200';
+        if (!Object.hasOwn(ROUTE_BUFFERS, bufferKey)) throw new InputError('Choose a supported route size.');
+        const { evidence, fx } = await getEvidence(mint, true);
+        const at = now();
+        if (item.expiresAt <= at) throw new InputError('This request expired while checking the route. Ask the merchant for a new one.', 404);
+        const safety = classify(evidence);
+        if (safety.state === 'block' || safety.state === 'unknown') {
+          return reply(200, { mode, mint, state: 'blocked', reviewAllowed: false, safetyState: safety.state,
+            reason: safety.state === 'block' ? 'The safety check flagged a risk, so no route was requested.' : 'The safety check is incomplete, so no route was requested.' });
+        }
+        const quote = indicativeQuote(item, fx, evidence, safety, { live, now: at });
+        const result = await liveRouteReview({ payment: item, mint, quote, bufferBps: Number(bufferKey), now: now(), fetcher: net });
+        return reply(200, { mode, mint, symbol: evidence.symbol, decimals: evidence.decimals, buffer: bufferKey, checkedAt: new Date(now()).toISOString(), ...result });
+      }
       if (method === 'GET' && (path === '/api/safety' || paymentMatch?.[2] === 'quote')) {
-        const payment = paymentMatch ? requests.get(paymentMatch[1]) : null;
-        if (paymentMatch && (!payment || payment.expiresAt <= now())) throw new InputError('This request expired or does not exist.', 404);
+        const payment = paymentMatch ? open(paymentMatch[1]) : null;
         const mint = url.searchParams.get('mint')?.trim() ?? '';
         if (live ? !isMint(mint) : !fixtureSymbols.has(mint)) {
           throw new InputError(live ? 'Enter a valid Solana mint address.' : 'Choose an example token. Demo mode does not look up real mints.');
@@ -168,6 +203,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   buildServer({
     mode,
     key: process.env.COINGECKO_API_KEY,
+    linkSecret: process.env.TILLCHECK_LINK_SECRET,
+    solanaRpcUrl: process.env.SOLANA_RPC_URL,
     baseUrl: baseFromEnv || DEFAULT_COINGECKO_BASE_URL,
   }).listen(port, host, () => console.log(`Tillcheck preview at http://${host}:${port}`));
 }

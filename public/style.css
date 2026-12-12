@@ -118,3 +118,9 @@ button[data-waiting="true"]:disabled { cursor:wait; }
   *, *::before, *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
 }
 .narrow.card h1 { font:400 clamp(2.2rem,7vw,4rem)/.97 Georgia,serif; letter-spacing:-.065em; margin:.27em 0 .36em; }
+.qr-card { display:grid; grid-template-columns:132px minmax(0,1fr); gap:14px; align-items:center; margin:14px 0 4px; padding:12px; border:1px solid var(--rule); border-radius:14px; background:#fff; }
+.qr-card .qr svg { display:block; width:132px; height:132px; }
+.qr-card figcaption { display:grid; gap:6px; justify-items:start; font-size:.875rem; }
+.lock-line { font-size:.9rem; color:var(--ink); }
+.wallet-box h3 { margin-bottom:.4em; }
+.route-status[data-state="direct"] { color:var(--pass); background:var(--pass-bg); border-color:var(--pass); }

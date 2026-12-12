@@ -85,7 +85,8 @@ describe('local route review HTTP', () => {
     });
   });
   it('has no route fixture endpoint in live-data mode', async () => {
-    await withServer({mode:'live'},async base=>{
+    const fx = async () => Response.json({ solana:{ usd:180, last_updated_at:Math.floor(Date.now()/1000) } });
+    await withServer({mode:'live',key:'unit-fixture-key',fetcher:fx},async base=>{
       const invoice=await create(base);
       assert.equal((await fetch(base+'/api/payments/'+invoice.id+'/route-review?mint=demo-bonk&scenario=covers')).status,404);
     });

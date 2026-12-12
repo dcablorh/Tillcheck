@@ -7,6 +7,8 @@ const baseFromEnv = (process.env.COINGECKO_BASE_URL ?? '').trim();
 const server = buildServer({
   mode: process.env.DATA_MODE ?? 'demo',
   key: process.env.COINGECKO_API_KEY,
+  linkSecret: process.env.TILLCHECK_LINK_SECRET,
+  solanaRpcUrl: process.env.SOLANA_RPC_URL,
   baseUrl: baseFromEnv || DEFAULT_COINGECKO_BASE_URL,
 });
 export default function handler(req, res) {

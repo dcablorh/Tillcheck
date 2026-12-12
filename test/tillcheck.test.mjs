@@ -22,7 +22,7 @@ describe('amounts and evidence', () => {
   it('uses exact fractions, rounding token quantities up to allowed decimals', () => {
     const fx = { usd:180, ngn:288000, last_updated_at:seconds };
     const q = indicativeQuote(merchantPrice({ amount:'5000',currency:'NGN' }), fx, bonk, classify(bonk), { live:true, now:time });
-    assert.deepEqual(q, { usd:'3.13', token:'125000' });
+    assert.deepEqual(q, { usd:'3.13', token:'125000', tokenAtomic:'12500000000' });
     const stepped = { ...bonk, decimals: 6, tokenUsd:'3' };
     assert.equal(indicativeQuote({ currency:'USD', minor:100 }, fx, stepped, classify(stepped)).token, '0.333334');
     assert.equal(fmtUnits(1000n, 2), '10');

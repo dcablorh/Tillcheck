@@ -30,13 +30,15 @@ function mockedSources(url, now, fxAgeSeconds = 0) {
 
 test('a completed data lookup cannot generate a quote after the invoice expires', async () => {
   let t = baseline;
-  let entered, release;
+  let entered, release, gated = false;
   const started = new Promise(resolve => entered = resolve);
   const proceed = new Promise(resolve => release = resolve);
-  const fetcher = async url => { entered(); await proceed; return mockedSources(url,t); };
+  // Creation locks the invoice to USDC with live FX first; only the later quote lookup is held open.
+  const fetcher = async url => { if (gated) { entered(); await proceed; } return mockedSources(url,t); };
   await withServer({mode:'live', key:'local-test-fixture', now:()=>t, fetcher},async base=>{
     const item = await create(base);
     t = item.expiresAt - 100;
+    gated = true;
     const pending = fetch(base+'/api/payments/'+item.id+'/quote?mint='+BONK);
     await started;
     t = item.expiresAt;
