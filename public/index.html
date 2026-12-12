@@ -4,21 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="A local-fiat checkout and Solana token risk preview.">
-  <title>Tillcheck · Onchain checkout preview</title>
+  <meta name="description" content="Request a local-currency amount, preview the USDC checkout, and check Solana token risks before paying.">
+  <meta name="theme-color" content="#fff">
+  <title>Tillform · Local prices. Clear checkout.</title>
+  <link rel="icon" type="image/svg+xml" href="/tillform-mark.svg">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.mjs"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="top wrap">
-    <a class="mark" href="/" aria-label="Tillcheck home"><span aria-hidden="true">≈</span> tillcheck</a>
-    <nav aria-label="Main">
-      <a href="/">Create request</a>
-      <a href="/safety">Token safety</a>
-    </nav>
+  <header class="site-header">
+    <div class="wrap top">
+      <a class="mark" href="/" aria-label="Tillform home"><img src="/tillform-mark.svg" alt="" width="28" height="28"><span>Tillform</span></a>
+      <nav aria-label="Main navigation">
+        <a href="/">Overview</a>
+        <a href="/safety">Token safety</a>
+      </nav>
+      <a class="button ghost nav-create" href="/create">Create request <span class="arrow-icon" aria-hidden="true"></span></a>
+    </div>
   </header>
-  <main class="wrap" id="main" tabindex="-1"><p class="pill status" role="status"><span class="wait-wave" aria-hidden="true"><b></b><b></b><b></b></span>Loading preview…</p></main>
-  <footer class="wrap footer"><span>Built for Long Tail · Consumer Apps</span><a href="https://www.coingecko.com/en/api" rel="noreferrer">Data by CoinGecko API</a></footer>
+  <main class="wrap" id="main" tabindex="-1"><p class="pill status initial-status" role="status"><span class="wait-wave" aria-hidden="true"><b></b><b></b><b></b></span>Opening Tillform…</p></main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div><a class="footer-mark" href="/">Tillform</a><span>Built for Long Tail · Consumer Apps</span></div>
+      <a data-source href="https://www.coingecko.com/en/api" rel="noreferrer">Data by CoinGecko API <span class="arrow-icon" aria-hidden="true"></span></a>
+    </div>
+  </footer>
+  <noscript><p class="wrap">Tillform needs JavaScript to create or review checkout requests.</p></noscript>
 </body>
 </html>

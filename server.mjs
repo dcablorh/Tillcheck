@@ -19,6 +19,9 @@ import { reviewExample, ROUTE_CASES } from './lib/route-review.mjs';
 const assets = new Map([
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/tillform-mark.svg', ['tillform-mark.svg', 'image/svg+xml']],
+  ['/tillform-skyline.webp', ['tillform-skyline.webp', 'image/webp']],
+  ['/tillform-skyline-mobile.webp', ['tillform-skyline-mobile.webp', 'image/webp']],
 ]);
 const TOKEN_PATTERN = '[A-Za-z0-9_-]{16,900}\\.[A-Za-z0-9_-]{22}';
 const paymentPath = new RegExp('^/pay/' + TOKEN_PATTERN + '$');
@@ -27,7 +30,7 @@ const headers = {
   'cache-control': 'no-store',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
-  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
 };
 
 /** Status for smoke/UI — never includes the secret. */
@@ -179,10 +182,13 @@ export function buildServer({ mode = 'demo', key, baseUrl = DEFAULT_COINGECKO_BA
           ...(quote ? { quote, quoteValidForMs } : {}),
         });
       }
-      if (method === 'GET' && (path === '/' || path === '/safety' || paymentPath.test(path) || assets.has(path))) {
+      if (method === 'GET' && (path === '/' || path === '/create' || path === '/safety' || paymentPath.test(path) || assets.has(path))) {
         const [file, type] = assets.get(path) ?? ['index.html', 'text/html; charset=utf-8'];
         const content = await readFile(new URL('./public/' + file, import.meta.url));
         return reply(200, content, type);
+      }
+      if (method === 'GET' && !path.startsWith('/api/') && /(?:^|,)\s*text\/html(?:[;,]|$)/i.test(req.headers.accept ?? '')) {
+        return reply(404, await readFile(new URL('./public/index.html', import.meta.url)), 'text/html; charset=utf-8');
       }
       return reply(404, { error: 'Page not found.' });
     } catch (error) {

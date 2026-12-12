@@ -54,7 +54,7 @@ describe('preview server', () => {
       const { id } = await res.json();
       const page = await fetch(base+'/pay/'+id);
       assert.equal(page.status,200);
-      assert.match(await page.text(),/Tillcheck/);
+      assert.match(await page.text(),/<title>Tillform/);
       const payment = await (await fetch(base+'/api/payments/'+id)).json();
       assert.equal(payment.note,'Studio booking');
       const quote = await (await fetch(base+'/api/payments/'+id+'/quote?mint=demo-bonk')).json();
