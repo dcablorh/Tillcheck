@@ -44,7 +44,7 @@ export function liveStatus(env = process.env) {
     baseOk = false;
   }
   return {
-    mode: env.DATA_MODE === 'live' ? 'live' : 'demo',
+    mode: env.DATA_MODE === 'demo' ? 'demo' : 'live',
     hasCoinGeckoKey: Boolean(key),
     baseOk,
     coingeckoHost: baseOk ? new URL(baseUrl).host : null,
@@ -202,7 +202,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const host = process.env.HOST
     || (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
   const port = Number(process.env.PORT ?? 3103);
-  const mode = process.env.DATA_MODE ?? 'demo';
+  const mode = process.env.DATA_MODE ?? 'live';
   const baseFromEnv = typeof process.env.COINGECKO_BASE_URL === 'string'
     ? process.env.COINGECKO_BASE_URL.trim()
     : '';

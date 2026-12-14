@@ -1,5 +1,45 @@
 # Tillform (formerly Tillcheck)
 
+**Submission description:** Let merchants invoice in local currency and receive USDC. Tillform gives customers a checkout link with a locked amount, live token evidence and a check that catches routes whose minimum output would underpay.
+
+**Track:** [Consumer Apps](https://superteam.fun/earn/listing/long-tail-consumer-apps-with-coingecko-data/)
+
+## Why this matters
+
+A merchant pricing a booking at GH₵150 needs to know how much they will receive. A customer holding JUP or another Solana token needs to know whether a proposed route can cover that amount. Tillform puts the local price, locked USDC amount, recipient and route check together before the customer opens a wallet.
+
+| What the judge can check | How to verify |
+|---|---|
+| Local price becomes a shareable invoice | Create a request in GHS. Reopen the signed checkout link in a second tab and compare the local price and locked USDC total. |
+| A market estimate is distinct from a route | Select a token, review the evidence, then run the live route check. Compare Jupiter's guaranteed minimum output with the invoice amount. |
+| Settlement needs on-chain evidence | Review the Solana Pay QR and the reference-based status check. A created invoice or route preview does not count as payment. |
+
+**If the demo is unavailable:** Use the [walkthrough](docs/demo-script.md) and the repository screenshots below. Run `npm test` for signed invoices, quote freshness, route bounds and settlement behavior. Review the [CoinGecko adapter](lib/data.mjs), [route guard](lib/live-route.mjs) and [settlement verifier](lib/settlement.mjs).
+
+### Live browser evidence
+
+These captures show the hosted app with live data at the time of testing. Market values can change.
+
+[Live checkout](docs/screenshots/judge-live-checkout.jpg) · [Live route guard](docs/screenshots/judge-live-route-guard.jpg)
+
+### How CoinGecko API is used
+
+CoinGecko drives the local-fiat conversion, token estimate and risk evidence.
+
+### How Solana is used
+
+Jupiter's route minimum is compared with the USDC amount locked into the signed invoice. Solana Pay encodes the recipient, amount and reference, and Solana RPC checks whether that reference delivered sufficient USDC. A wallet is required to send funds.
+
+**Deployed program used by the project:** SPL Token on Solana mainnet, `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`, processes the USDC transfer. The [USDC mint](https://explorer.solana.com/address/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v) identifies the asset. Both are existing Solana integrations. [Token Program on mainnet Explorer](https://explorer.solana.com/address/TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA)
+
+### Built during the December 1–15 window
+
+Local-currency invoices locked to USDC, stateless signed checkout links, live token estimates, the minimum-output guard and the Solana Pay reference check.
+
+**Judging focus:** Use plain checkout language. Show the merchant’s total, why the short route is blocked and how the receipt identifies payment status.
+
+**Pitch:** “The merchant prices in the currency their customer understands. Tillform locks what the merchant must receive and catches an underpaying route before the wallet opens.”
+
 **Long Tail · Consumer Apps** · Any-token local-fiat checkout with a pre-swap safety check ("Pay & Check")
 
 A merchant prices in local fiat (GHS, NGN, USD, EUR, GBP). Tillcheck locks the invoice to USDC at the live CoinGecko rate, gives the customer a Solana Pay QR, and before they swap any Solana token it shows plain-language risk evidence, a live market estimate, and a live route check that blocks swaps whose guaranteed minimum would underpay the merchant.
@@ -22,10 +62,10 @@ The `/pay/...` link is a signed token, so it opens on any serverless instance (n
 
 ## Setup
 
-Node.js **22+**. No packages to install (the QR encoder is vendored in `lib/vendor/qrcode.mjs`, MIT). No API key needed for the default **demo** path.
+Node.js **22+**. No packages to install (the QR encoder is vendored in `lib/vendor/qrcode.mjs`, MIT). The app uses live CoinGecko data by default. Configure the server-side API key before starting it.
 
 ```sh
-cp .env.example .env   # optional; defaults are demo + empty secrets
+cp .env.example .env   # set DATA_MODE=live and configure the server-side API key
 npm test               # 34 tests
 npm start              # http://127.0.0.1:3103
 npm run smoke:live     # fail-closed without COINGECKO_API_KEY; writes artifacts/live-smoke/
@@ -33,7 +73,7 @@ npm run smoke:live     # fail-closed without COINGECKO_API_KEY; writes artifacts
 
 Optional env: `TILLCHECK_LINK_SECRET` (HMAC secret for checkout links; if unset, one is derived server-side from the CoinGecko key), `SOLANA_RPC_URL` (settlement lookups; default mainnet-beta public RPC).
 
-Demo mode uses invented fixtures (BONK / Wrapped SOL / Thin pool / Sparse data) and a fixed-invoice route practice panel. Live mode never substitutes fixtures.
+An explicit local `DATA_MODE=demo` remains available for isolated testing. The hosted app uses live data.
 
 ---
 

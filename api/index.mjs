@@ -5,7 +5,7 @@ import { DEFAULT_COINGECKO_BASE_URL } from '../lib/data.mjs';
 
 const baseFromEnv = (process.env.COINGECKO_BASE_URL ?? '').trim();
 const server = buildServer({
-  mode: process.env.DATA_MODE ?? 'demo',
+  mode: 'live',
   key: process.env.COINGECKO_API_KEY,
   linkSecret: process.env.TILLCHECK_LINK_SECRET,
   solanaRpcUrl: process.env.SOLANA_RPC_URL,

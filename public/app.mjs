@@ -44,20 +44,20 @@ function landing() {
   document.title = 'Tillform · Local prices. Clear checkout.';
   document.body.dataset.page = 'landing';
   main.innerHTML = `<section class="landing-hero" aria-labelledby="landing-title">
-    <h1 id="landing-title">Tillform</h1>
-    <div class="hero-grid">
-      <p class="hero-promise"><span>Local prices.</span> <span>Clear checkout.</span></p>
-      <div class="hero-detail"><p>Set a price in your currency and share a USDC checkout your customer can review before paying.</p>
-        <a class="button ghost" href="/create">Create a request <span class="arrow-icon" aria-hidden="true"></span></a>
-        <p class="data-mode" data-landing-mode role="status">Checking data mode…</p>
-      </div>
+    <div class="landing-copy">
+      <h1 id="landing-title">Quote in your currency. Settle in USDC.</h1>
+      <p class="hero-promise">Send a checkout link that shows your customer the original price and the locked USDC amount before they pay.</p>
     </div>
+    <form class="counter" id="quick-request" action="/create" method="get">
+      <h2>Start a payment request</h2>
+      <div class="counter-fields">
+        <div class="field"><label for="quick-amount">Amount</label><input name="amount" id="quick-amount" inputmode="decimal" autocomplete="off" maxlength="10" pattern="[0-9]{1,7}([.][0-9]{1,2})?" title="Enter up to seven digits and two decimal places" required></div>
+        <div class="field"><label for="quick-currency">Currency</label><select name="currency" id="quick-currency" aria-describedby="counter-status" required disabled></select></div>
+      </div>
+      <button type="submit" disabled>Continue to checkout setup <span class="arrow-icon" aria-hidden="true"></span></button>
+      <p class="data-mode" id="counter-status" data-landing-mode role="status">Checking data mode…</p>
+    </form>
   </section>
-  <figure class="skyline">
-    <picture><source media="(max-width: 600px)" srcset="/tillform-skyline-mobile.webp" width="720" height="480">
-      <img src="/tillform-skyline.webp" width="1536" height="1024" alt="" fetchpriority="high">
-    </picture>
-  </figure>
   <section class="system" aria-labelledby="system-title">
     <div class="system-heading"><span class="eyebrow"><i class="signal" aria-hidden="true"></i>HOW IT WORKS</span><h2 id="system-title">See what the checkout asks for.</h2></div>
     <ol class="system-steps">
@@ -66,9 +66,9 @@ function landing() {
       <li><span class="eyebrow">03 / TOKEN SAFETY</span><h3>Check before paying</h3><p>Look at the evidence before proceeding. A token check can flag risk; it cannot prove a token is safe.</p></li>
     </ol>
   </section>
-  <section class="dark-band" aria-labelledby="landing-cta"><div><span class="eyebrow"><i class="signal" aria-hidden="true"></i>START WITH A PRICE</span><h2 id="landing-cta">Create a checkout<br>you can explain.</h2></div>
-    <a class="button ghost" href="/create">Start a request <span class="arrow-icon" aria-hidden="true"></span></a>
-  </section>`;
+  <figure class="skyline"><picture><source media="(max-width: 600px)" srcset="/tillform-skyline-mobile.webp" width="720" height="480">
+    <img src="/tillform-skyline.webp" width="1536" height="1024" alt="" loading="lazy">
+  </picture></figure>`;
 }
 async function api(path, params, signal) {
   const request = params === undefined ? { signal } : {
@@ -96,15 +96,22 @@ const units = (raw, places) => {
   const frac = places ? s.slice(-places).replace(/0+$/, '') : '';
   return whole + (frac ? '.' + frac : '');
 };
+const currencyOptions = (selected) => config.currencies.map(currency =>
+  `<option value="${esc(currency)}"${currency === selected ? ' selected' : ''}>${esc(currency)}</option>`
+).join('');
 function merchant() {
+  const params = new URLSearchParams(window.location.search);
+  const incomingAmount = params.get('amount') ?? '150';
+  const initialAmount = /^[0-9]{1,7}(?:\.[0-9]{1,2})?$/.test(incomingAmount) ? incomingAmount : '';
+  const initialCurrency = params.get('currency') ?? 'GHS';
   document.title = 'Create a request · Tillform';
   document.body.dataset.page = 'merchant';
   main.innerHTML = `<div class="layout">
     ${heading('Create a payment request', 'Get a checkout link with a locked USDC amount. Creating it doesn’t charge anyone.', 'create-title')}
     <section class="card reveal" aria-labelledby="create-title">
       <form id="create"><div class="grid">
-        <div class="field"><label for="amount">Amount</label><input inputmode="decimal" id="amount" name="amount" aria-describedby="err" type="text" value="150" required maxlength="10" autocomplete="off"></div>
-        <div class="field"><label for="currency">Currency</label><select id="currency" name="currency">${config.currencies.map(c => `<option ${c === 'GHS' ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+        <div class="field"><label for="amount">Amount</label><input inputmode="decimal" id="amount" name="amount" aria-describedby="err" type="text" value="${esc(initialAmount)}" required maxlength="10" autocomplete="off"></div>
+        <div class="field"><label for="currency">Currency</label><select id="currency" name="currency">${currencyOptions(initialCurrency)}</select></div>
       </div>
       <div class="field"><label for="note">Note <span class="sub">(optional)</span></label><input id="note" name="note" maxlength="120" placeholder="e.g. Studio booking" aria-describedby="note-hint"><small id="note-hint" class="sub">Visible to anyone with the link. Don’t include personal information.</small></div>
       <div class="field"><label for="wallet">Settlement wallet <span class="sub">(optional)</span></label><input id="wallet" name="wallet" maxlength="44" autocomplete="off" spellcheck="false" placeholder="Solana address that receives USDC" aria-describedby="wallet-hint"><small id="wallet-hint" class="sub">${config.mode === 'demo' ? 'Demo wallet actions are disabled.' : 'Adds a Solana Pay QR for the locked USDC amount.'}</small></div>
@@ -492,7 +499,14 @@ try {
     attribution.innerHTML = '<a href="https://www.coingecko.com/en/api" rel="noreferrer">Data by CoinGecko API <span class="arrow-icon" aria-hidden="true"></span></a>';
     attribution.hidden = false;
   }
-  if (path === '/') document.querySelector('[data-landing-mode]').textContent = sourceLine();
+  if (path === '/') {
+    const currency = document.querySelector('#quick-currency');
+    currency.innerHTML = currencyOptions('GHS');
+    const available = config.currencies.length > 0;
+    currency.disabled = !available;
+    document.querySelector('#quick-request button').disabled = !available;
+    document.querySelector('[data-landing-mode]').textContent = available ? sourceLine() : 'No currencies are available.';
+  }
   else if (path === '/create') merchant();
   else if (path === '/safety') checker(null);
   else if (path.startsWith('/pay/')) checker(await api('/api/payments/' + encodeURIComponent(path.split('/').pop())));

@@ -1,5 +1,15 @@
 # Tillcheck ≤3 min demo script (live)
 
+## 60-second judging cut
+
+| Time | What to say and show |
+|---|---|
+| 0–10 seconds | A shop can price in cedis while a customer holds a different Solana token. The merchant still needs to receive the full amount. |
+| 10–40 seconds | Create a GHS request, reopen the signed link and read the USDC amount. Preview a token and select the short route to trigger the guard. |
+| 40–60 seconds | Read the route minimum and invoice amount out loud. Show the payment state separately so a quote or invoice cannot be mistaken for settlement. |
+
+**If the live demo is down:** Use the saved checkout and route guard captures. The checked result is a blocked underpayment preview, without a payment broadcast.
+
 Use https://tillcheck.vercel.app. Keep **Data by CoinGecko API** visible. Only say "paid" if **Check settlement** returns *Settled*.
 
 | Time | Action | Say |

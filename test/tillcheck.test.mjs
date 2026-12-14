@@ -79,7 +79,8 @@ describe('preview server', () => {
       assert.equal(config.key,undefined);
       assert.equal(config.hasCoinGeckoKey,false);
       assert.equal(config.coingeckoHost,'pro-api.coingecko.com');
-      assert.equal(config.allowlist.length,2);
+      assert.deepEqual(config.allowlist.map(({ symbol }) => symbol), ['BONK', 'WSOL', 'USDC', 'USDT', 'JUP', 'JitoSOL', 'PYUSD']);
+      assert.ok(config.allowlist.every(({ mint }) => isMint(mint)));
       const safety = await fetch(base+'/api/safety?mint='+BONK);
       assert.equal(safety.status,503);
       assert.match(await safety.text(),/server-side CoinGecko Analyst key/);
