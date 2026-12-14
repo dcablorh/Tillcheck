@@ -380,7 +380,7 @@ function checker(payment) {
     : heading('Know the token first.', 'Review reported Solana token risks in plain language. This check is separate from any payment.', 'safety-title');
   const receipt = payment ? `<section class="receipt reveal" aria-labelledby="requested-label"><h2 id="requested-label" class="eyebrow">Requested amount</h2>
     <p class="amount">${esc(money(payment.minor / 100, payment.currency))} <span class="sub">${esc(payment.currency)}</span></p>
-    ${payment.cluster === 'devnet' && payment.solAmount ? `<p class="lock-line"><span class="pill" data-state="caution">Devnet rehearsal</span> Pays <strong>${esc(payment.solAmount)} devnet SOL</strong> · no real value · priced at ${lockSource()}</p>`
+    ${payment.cluster === 'devnet' && payment.solAmount ? `<p class="lock-line"><strong>Devnet rehearsal</strong> · Pays <strong>${esc(payment.solAmount)} devnet SOL</strong> · no real value · priced at ${lockSource()}</p>`
       : payment.usdcAmount ? `<p class="lock-line">Settles as <strong>${esc(payment.usdcAmount)} USDC</strong> · locked at ${lockSource()}</p>` : ''}
     ${config.mode === 'live' ? attributionLine() : ''}
     ${expiryText(payment.expiresAt) ? `<p class="sub">Expires ${esc(expiryText(payment.expiresAt))}.</p>` : ''}

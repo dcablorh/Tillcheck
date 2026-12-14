@@ -14,6 +14,20 @@ A merchant pricing a booking at GH₵150 needs to know how much they will receiv
 | A market estimate is distinct from a route | Select a token, review the evidence, then run the live route check. Compare Jupiter's guaranteed minimum output with the invoice amount. |
 | Settlement needs on-chain evidence | Review the Solana Pay QR and the reference-based status check. A created invoice or route preview does not count as payment. |
 
+### Proof: one confirmed payment through the app (Solana Devnet)
+
+A GH₵5.00 request was created on the live app with **Devnet rehearsal** on, paid with a Solana Pay transfer built from the checkout's QR URL (native devnet SOL plus the checkout's reference key, signed by a test script), and the app's own **Check settlement** found it and reported *Settled on Devnet*.
+
+| | |
+|---|---|
+| Transaction (finalized) | [`4TeC9Q…Vo7E` on Solscan (Devnet)](https://solscan.io/tx/4TeC9Q52k74RjXjp37FKvSKzoZB8XgGNay5AmtvpK3nVra1vjFvc9zzAdaRVPWC1Jsz54XaY7o3AyWTw3jX9Vo7E?cluster=devnet) |
+| Amount | 0.007350239 devnet SOL = GH₵5.00 at the CoinGecko SOL/GHS price when the request was created |
+| Merchant (demo wallet) | `Brgnq1hnyB679MmeRqaNBziVpXWwaqnaQrBdKabkNoSS` |
+| Payer | a fresh Devnet test wallet funded from a public devnet faucet |
+| Screenshot | [`05-devnet-settlement-confirmed.png`](docs/screenshots/05-devnet-settlement-confirmed.png) |
+
+Devnet SOL has no value. Mainnet requests are unchanged: they settle in USDC and the same reference check confirms them. Devnet USDC needs a captcha faucet, which is why the rehearsal uses devnet SOL; that way anyone with faucet SOL and a wallet set to Devnet can repeat it.
+
 **If the demo is unavailable:** Use the [walkthrough](docs/demo-script.md) and the repository screenshots below. Run `npm test` for signed invoices, quote freshness, route bounds and settlement behavior. Review the [CoinGecko adapter](lib/data.mjs), [route guard](lib/live-route.mjs) and [settlement verifier](lib/settlement.mjs).
 
 ### Live browser evidence
@@ -55,6 +69,7 @@ A merchant prices in local fiat (GHS, NGN, USD, EUR, GBP). Tillcheck locks the i
 3. In **03 / Live route guard**, choose **Short by 3% (underpay test)** or **Exact market estimate** → **Check live route** → *Blocked: possible underpayment* (Jupiter's guaranteed minimum after 0.5% slippage is below the invoice). Choose **Estimate + 2% buffer** → the minimum covers the invoice.
 4. Paste USDC (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`) → issuer controls are shown as a **regulated stablecoin issuer authority** note, and the route check says no swap is needed.
 5. **Connect Solana wallet** (Phantom or Solflare extension) shows the connected address and an unsigned settlement preview. Scan the QR or use **Open in wallet** to pay; **Check settlement** looks the payment up on Solana by its reference.
+6. **Rehearse a real payment for free:** on the create page tick **Devnet rehearsal** (needs a settlement wallet). The QR then asks for the same price in devnet SOL. Pay it from a wallet set to Devnet (get SOL from faucet.solana.com), then press **Check settlement**: it reports *Settled on Devnet* with a Solscan link.
 
 The `/pay/...` link is a signed token, so it opens on any serverless instance (no cold-start "expired" pages) for 24 hours.
 
@@ -66,7 +81,7 @@ Node.js **22+**. No packages to install (the QR encoder is vendored in `lib/vend
 
 ```sh
 cp .env.example .env   # set DATA_MODE=live and configure the server-side API key
-npm test               # 34 tests
+npm test               # 39 tests
 npm start              # http://127.0.0.1:3103
 npm run smoke:live     # fail-closed without COINGECKO_API_KEY; writes artifacts/live-smoke/
 ```
@@ -112,6 +127,7 @@ Prices are dated by CoinGecko's last trade time when present, otherwise by fetch
 | Route guard | Live [Jupiter quote](https://dev.jup.ag/docs/swap-api/get-quote) (`lite-api.jup.ag/swap/v1/quote`, ExactIn, 50 bps) token → USDC; blocked when `otherAmountThreshold` < invoice. If Jupiter is unavailable the check is "unknown" with a CoinGecko-rate reference only, never a made-up minimum |
 | Wallet | Phantom / Solflare connect shows the payer address and an unsigned settlement preview. Tillcheck never builds or holds signatures; the customer signs in their own wallet |
 | Settlement | `getSignaturesForAddress(reference)` + `getTransaction` confirm the merchant's USDC balance rose by at least the invoice. It is only called paid after that check |
+| Devnet rehearsal | Optional per request. Solana Pay asks for native devnet SOL (`solana:<merchant>?amount=<SOL>&reference=…`), priced from the CoinGecko SOL price in the invoice currency; settlement checks the merchant's SOL balance change on Devnet and links the Solscan tx |
 
 ---
 
@@ -124,6 +140,9 @@ These archived 1440×900 screenshots show the earlier Tillcheck interface on the
 3. **Route blocked:** "Short by 3%" live Jupiter route; the guaranteed minimum is below the invoice → blocked — [`03-safety-blocked-or-unknown.png`](docs/screenshots/03-safety-blocked-or-unknown.png)
 4. **USDC checkout:** regulated stablecoin issuer authority + sell restriction unverified by upstream (caution, estimate shown) — [`04-live-fail-closed.png`](docs/screenshots/04-live-fail-closed.png)
 
+5. **Devnet settlement confirmed (Tillform UI, Dec 14, 2026):** the app's settlement check finding a real Devnet payment — [`05-devnet-settlement-confirmed.png`](docs/screenshots/05-devnet-settlement-confirmed.png)
+
+![Devnet settlement confirmed](docs/screenshots/05-devnet-settlement-confirmed.png)
 ![Merchant create](docs/screenshots/01-merchant-create.png)
 ![Checkout](docs/screenshots/02-checkout-estimate.png)
 ![Route blocked](docs/screenshots/03-safety-blocked-or-unknown.png)
