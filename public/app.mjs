@@ -43,10 +43,10 @@ const unavailable = (error) => {
 function landing() {
   document.title = 'Tillform · Local prices. Clear checkout.';
   document.body.dataset.page = 'landing';
-  main.innerHTML = `<section class="landing-hero reveal" aria-labelledby="landing-title">
+  main.innerHTML = `<section class="landing-hero" aria-labelledby="landing-title">
     <h1 id="landing-title">Tillform</h1>
     <div class="hero-grid">
-      <p class="hero-promise">Local prices.<br>Clear checkout.</p>
+      <p class="hero-promise"><span>Local prices.</span> <span>Clear checkout.</span></p>
       <div class="hero-detail"><p>Set a price in your currency and share a USDC checkout your customer can review before paying.</p>
         <a class="button ghost" href="/create">Create a request <span class="arrow-icon" aria-hidden="true"></span></a>
         <p class="data-mode" data-landing-mode role="status">Checking data mode…</p>

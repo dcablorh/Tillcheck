@@ -248,3 +248,20 @@ body[data-page="landing"] main.wrap { width: 100%; padding-inline: 0; }
 
 .practice > summary { min-height: 44px; cursor: pointer; padding-block: 9px; font-size: .9rem; font-weight: 600; }
 .practice-content { display: grid; gap: 12px; padding-top: 7px; }
+
+.landing-hero { padding-block:clamp(28px,5.5vw,84px) clamp(23px,3.5vw,55px); }
+.hero-promise span { display:block; }
+.landing-hero .hero-grid { border-top:1px solid var(--line); padding-top:clamp(.9rem,2vw,1.6rem); }
+.skyline { position:relative; }
+.skyline::after { content:""; position:absolute; inset:0; box-shadow:inset 0 14px 24px #1114; pointer-events:none; }
+.skyline img { display:block; height:clamp(250px,39vw,570px); object-position:50% 76%; }
+@media(max-width:600px) { .skyline img { height:clamp(178px,57vw,340px); } }
+@media (prefers-reduced-motion:no-preference) {
+  .landing-hero h1,.hero-promise span,.hero-detail { animation:tillform-in 245ms cubic-bezier(.22,.75,.25,1) both; }
+  .hero-promise span:first-child { animation-delay:65ms; }
+  .hero-promise span:last-child { animation-delay:110ms; }
+  .hero-detail { animation-delay:145ms; }
+  .skyline img { animation:skyline-in 250ms ease-out 120ms both; }
+}
+@keyframes tillform-in { from { opacity:.38; transform:translateY(11px); } to { opacity:1; transform:none; } }
+@keyframes skyline-in { from { opacity:.6; transform:scale(1.08) translateY(4px); } to { opacity:1; transform:none; } }
