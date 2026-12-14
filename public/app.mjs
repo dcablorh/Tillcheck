@@ -86,9 +86,12 @@ async function api(path, params, signal) {
 }
 const lockSource = () => config.mode === 'live' ? 'CoinGecko SOL cross rate' : 'demo fixture rate';
 const attributionLine = () => '<p class="data-attribution"><a href="https://www.coingecko.com/en/api" rel="noreferrer">Data by CoinGecko API</a></p>';
-const qrBlock = (pay, amount) => config.mode === 'demo'
+const blinkLink = (pay, id) => pay.cluster === 'devnet' && id
+  ? `<a class="button ghost sml" href="https://dial.to/?action=${encodeURIComponent('solana-action:' + location.origin + '/api/actions/pay/' + id)}&cluster=devnet" rel="noreferrer">Pay with a Blink (Solana Action)</a>`
+  : '';
+const qrBlock = (pay, amount, id) => config.mode === 'demo'
   ? '<p class="mode-note">Demo request · Wallet handoff and QR are disabled.</p>'
-  : `<figure class="qr-card"><div class="qr">${pay.svg}</div><figcaption><strong>Solana Pay · ${esc(amount)} ${pay.cluster === 'devnet' ? 'devnet SOL (rehearsal)' : 'USDC'}</strong><span class="sub break">To ${esc(pay.recipient)}</span><a class="button ghost sml" href="${esc(pay.url)}">Open in wallet</a></figcaption></figure>`;
+  : `<figure class="qr-card"><div class="qr">${pay.svg}</div><figcaption><strong>Solana Pay · ${esc(amount)} ${pay.cluster === 'devnet' ? 'devnet SOL (rehearsal)' : 'USDC'}</strong><span class="sub break">To ${esc(pay.recipient)}</span><a class="button ghost sml" href="${esc(pay.url)}">Open in wallet</a>${blinkLink(pay, id)}</figcaption></figure>`;
 const short = (a) => a ? a.slice(0, 4) + '…' + a.slice(-4) : '';
 const units = (raw, places) => {
   if (typeof raw !== 'string' || !/^\d+$/.test(raw) || !Number.isInteger(places)) return '—';
@@ -151,7 +154,7 @@ function merchant() {
         : payment.usdcAmount ? `Locked at ${payment.usdcAmount} USDC (${lockSource()})` : '';
       const expiry = expiryText(payment.expiresAt);
       if (expiry) document.querySelector('#issued-expiry').textContent = 'Expires ' + expiry + '. Share only with the intended recipient.';
-      document.querySelector('#link-qr').innerHTML = payment.solanaPay ? qrBlock(payment.solanaPay, payment.cluster === 'devnet' ? payment.solAmount : payment.usdcAmount) : '';
+      document.querySelector('#link-qr').innerHTML = payment.solanaPay ? qrBlock(payment.solanaPay, payment.cluster === 'devnet' ? payment.solAmount : payment.usdcAmount, payment.id) : '';
       share.hidden = false;
       link.focus();
     } catch (error) {
@@ -385,7 +388,7 @@ function checker(payment) {
     ${config.mode === 'live' ? attributionLine() : ''}
     ${expiryText(payment.expiresAt) ? `<p class="sub">Expires ${esc(expiryText(payment.expiresAt))}.</p>` : ''}
     ${payment.note ? `<p class="break">${esc(payment.note)}</p>` : ''}
-    ${config.mode === 'live' ? (payment.solanaPay ? qrBlock(payment.solanaPay, payment.cluster === 'devnet' ? payment.solAmount : payment.usdcAmount) : '<p class="sub">No settlement wallet on this request, so there is no Solana Pay QR.</p>') : ''}
+    ${config.mode === 'live' ? (payment.solanaPay ? qrBlock(payment.solanaPay, payment.cluster === 'devnet' ? payment.solAmount : payment.usdcAmount, payment.id) : '<p class="sub">No settlement wallet on this request, so there is no Solana Pay QR.</p>') : ''}
     ${config.mode === 'demo' ? '<p class="data-mode">Demo fixtures · No funds move</p>' : walletPanel(payment)}</section>` : '';
   main.innerHTML = `<div class="layout checkout-layout"><div>${title}${receipt}</div>
     <section class="card reveal" aria-labelledby="check-title">

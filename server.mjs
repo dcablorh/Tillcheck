@@ -15,6 +15,7 @@ import {
   sampleTokens,
 } from './lib/data.mjs';
 import { reviewExample, ROUTE_CASES } from './lib/route-review.mjs';
+import { ACTION_HEADERS, actionMetadata, base58Decode, buildSolTransfer, latestDevnetBlockhash } from './lib/actions.mjs';
 
 const assets = new Map([
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
@@ -25,6 +26,7 @@ const assets = new Map([
 ]);
 const TOKEN_PATTERN = '[A-Za-z0-9_-]{16,900}\\.[A-Za-z0-9_-]{22}';
 const paymentPath = new RegExp('^/pay/' + TOKEN_PATTERN + '$');
+const actionPath = new RegExp('^/api/actions/pay/(' + TOKEN_PATTERN + ')$');
 const apiPaymentPath = new RegExp('^/api/payments/(' + TOKEN_PATTERN + ')(?:/(quote|route-review|route|settlement))?$');
 const headers = {
   'cache-control': 'no-store',
@@ -95,6 +97,39 @@ export function buildServer({ mode = 'demo', key, baseUrl = DEFAULT_COINGECKO_BA
       const url = new URL(req.url, 'http://localhost');
       const { pathname: path } = url;
       const method = req.method;
+      if (path === '/actions.json' || path.startsWith('/api/actions/')) {
+        const actionReply = (status, value) => {
+          res.writeHead(status, { 'cache-control': 'no-store', 'content-type': 'application/json; charset=utf-8', ...ACTION_HEADERS });
+          res.end(value === null ? '' : JSON.stringify(value));
+        };
+        try {
+          if (method === 'OPTIONS') return actionReply(204, null);
+          if (method === 'GET' && path === '/actions.json') {
+            return actionReply(200, { rules: [{ pathPattern: '/pay/*', apiPath: '/api/actions/pay/*' }] });
+          }
+          const match = actionPath.exec(path);
+          if (!match) return actionReply(404, { message: 'Unknown action.' });
+          const item = open(match[1]);
+          const amountLabel = item.cluster === 'devnet'
+            ? fmtUnits(BigInt(item.lamports), 9) + ' SOL (' + item.currency + ' ' + (item.minor / 100).toFixed(2) + ')'
+            : item.currency + ' ' + (item.minor / 100).toFixed(2);
+          const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? 'localhost');
+          const origin = (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? 'http://' : 'https://') + host;
+          if (method === 'GET') return actionReply(200, actionMetadata(item, { origin, amountLabel }));
+          if (method === 'POST') {
+            if (item.cluster !== 'devnet') return actionReply(400, { message: 'Blink payment is available for Devnet rehearsal requests only.' });
+            const { account } = await body(req);
+            if (!base58Decode(account)) return actionReply(400, { message: 'Send the payer account as a base58 public key.' });
+            const recentBlockhash = await latestDevnetBlockhash(net);
+            const tx = buildSolTransfer({ payer: account, recipient: item.wallet, reference: referenceFor(item.id, secret), lamports: item.lamports, recentBlockhash });
+            return actionReply(200, { type: 'transaction', transaction: Buffer.from(tx).toString('base64'),
+              message: 'Devnet rehearsal: ' + amountLabel + ' to the merchant. Settlement is checked by the reference key.' });
+          }
+          return actionReply(405, { message: 'Method not allowed.' });
+        } catch (error) {
+          return actionReply(error?.status ?? 400, { message: error instanceof InputError ? error.message : 'This payment link is invalid or expired.' });
+        }
+      }
       if (path.startsWith('/api/')) {
         const ip = req.socket.remoteAddress ?? 'local';
         if (rate.size >= 1000) rate.delete(rate.keys().next().value);
