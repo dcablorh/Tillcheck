@@ -1,11 +1,11 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { CURRENCIES, InputError, merchantPrice, isMint, classify, indicativeQuote, livePriceValidUntil, requiredUsdcAtomic, fmtUnits } from './lib/model.mjs';
+import { CURRENCIES, InputError, merchantPrice, isMint, classify, indicativeQuote, livePriceValidUntil, requiredUsdcAtomic, requiredLamports, fmtUnits } from './lib/model.mjs';
 import { openPayment, resolveLinkSecret, signPayment } from './lib/link-token.mjs';
 import { qrSvg, referenceFor, solanaPayUrl } from './lib/solana-pay.mjs';
 import { liveRouteReview, ROUTE_BUFFERS } from './lib/live-route.mjs';
-import { checkSettlement, DEFAULT_SOLANA_RPC } from './lib/settlement.mjs';
+import { checkSettlement, checkSolSettlement, DEFAULT_SOLANA_RPC, DEVNET_SOLANA_RPC, solscanTx } from './lib/settlement.mjs';
 import {
   DEFAULT_COINGECKO_BASE_URL,
   fixtureSymbols,
@@ -77,10 +77,14 @@ export function buildServer({ mode = 'demo', key, baseUrl = DEFAULT_COINGECKO_BA
   const open = (token) => openPayment(token, { secret, now: now() });
   function withPay(payment) {
     const usdcAmount = payment.usdcAtomic ? fmtUnits(BigInt(payment.usdcAtomic), 6) : null;
-    if (!payment.wallet || !payment.usdcAtomic) return { ...payment, usdcAmount, solanaPay: null };
+    const solAmount = payment.lamports ? fmtUnits(BigInt(payment.lamports), 9) : null;
+    const devnet = payment.cluster === 'devnet';
+    if (!payment.wallet || !(devnet ? payment.lamports : payment.usdcAtomic)) return { ...payment, usdcAmount, solAmount, solanaPay: null };
     const reference = referenceFor(payment.id, secret);
-    const url = solanaPayUrl({ recipient: payment.wallet, usdcAtomic: payment.usdcAtomic, reference, message: payment.note || 'Tillcheck checkout' });
-    return { ...payment, usdcAmount, solanaPay: { url, reference, recipient: payment.wallet, svg: qrSvg(url) } };
+    const url = devnet
+      ? solanaPayUrl({ recipient: payment.wallet, lamports: payment.lamports, reference, label: 'Tillform devnet rehearsal', message: payment.note || 'Tillform devnet rehearsal' })
+      : solanaPayUrl({ recipient: payment.wallet, usdcAtomic: payment.usdcAtomic, reference, message: payment.note || 'Tillcheck checkout' });
+    return { ...payment, usdcAmount, solAmount, solanaPay: { url, reference, recipient: payment.wallet, cluster: payment.cluster, svg: qrSvg(url) } };
   }
   return createServer(async (req, res) => {
     function reply(status, value, type = 'application/json; charset=utf-8') {
@@ -120,7 +124,9 @@ export function buildServer({ mode = 'demo', key, baseUrl = DEFAULT_COINGECKO_BA
         }
         const usdcAtomic = requiredUsdcAtomic(price, fx);
         if (!usdcAtomic) throw new InputError('CoinGecko FX for this currency is unavailable. No request was created.', 503);
-        const id = signPayment(price, { secret, now: at, usdcAtomic, fxAt: Number.isFinite(Number(fx?.last_updated_at)) ? Number(fx.last_updated_at) : undefined });
+        const lamports = price.cluster === 'devnet' ? requiredLamports(price, fx) : null;
+        if (price.cluster === 'devnet' && !lamports) throw new InputError('CoinGecko SOL price for this currency is unavailable. No rehearsal was created.', 503);
+        const id = signPayment(price, { secret, now: at, usdcAtomic, lamports, fxAt: Number.isFinite(Number(fx?.last_updated_at)) ? Number(fx.last_updated_at) : undefined });
         return reply(201, withPay(open(id)));
       }
       const paymentMatch = apiPaymentPath.exec(path);
@@ -138,8 +144,11 @@ export function buildServer({ mode = 'demo', key, baseUrl = DEFAULT_COINGECKO_BA
       }
       if (method === 'GET' && paymentMatch?.[2] === 'settlement') {
         const item = open(paymentMatch[1]);
-        const result = await checkSettlement({ fetcher: net, rpcUrl, reference: referenceFor(item.id, secret), recipient: item.wallet, usdcAtomic: item.usdcAtomic });
-        return reply(200, { ...result, checkedAt: new Date(now()).toISOString(), cluster: 'mainnet-beta' });
+        const reference = referenceFor(item.id, secret);
+        const result = item.cluster === 'devnet'
+          ? await checkSolSettlement({ fetcher: net, rpcUrl: DEVNET_SOLANA_RPC, reference, recipient: item.wallet, lamports: item.lamports })
+          : await checkSettlement({ fetcher: net, rpcUrl, reference, recipient: item.wallet, usdcAtomic: item.usdcAtomic });
+        return reply(200, { ...result, ...(result.signature ? { solscan: solscanTx(result.signature, item.cluster) } : {}), checkedAt: new Date(now()).toISOString(), cluster: item.cluster });
       }
       if (method === 'GET' && paymentMatch?.[2] === 'route' && live) {
         const item = open(paymentMatch[1]);

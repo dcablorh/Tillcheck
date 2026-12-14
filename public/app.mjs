@@ -85,9 +85,10 @@ async function api(path, params, signal) {
   }
 }
 const lockSource = () => config.mode === 'live' ? 'CoinGecko SOL cross rate' : 'demo fixture rate';
+const attributionLine = () => '<p class="data-attribution"><a href="https://www.coingecko.com/en/api" rel="noreferrer">Data by CoinGecko API</a></p>';
 const qrBlock = (pay, amount) => config.mode === 'demo'
   ? '<p class="mode-note">Demo request · Wallet handoff and QR are disabled.</p>'
-  : `<figure class="qr-card"><div class="qr">${pay.svg}</div><figcaption><strong>Solana Pay · ${esc(amount)} USDC</strong><span class="sub break">To ${esc(pay.recipient)}</span><a class="button ghost sml" href="${esc(pay.url)}">Open in wallet</a></figcaption></figure>`;
+  : `<figure class="qr-card"><div class="qr">${pay.svg}</div><figcaption><strong>Solana Pay · ${esc(amount)} ${pay.cluster === 'devnet' ? 'devnet SOL (rehearsal)' : 'USDC'}</strong><span class="sub break">To ${esc(pay.recipient)}</span><a class="button ghost sml" href="${esc(pay.url)}">Open in wallet</a></figcaption></figure>`;
 const short = (a) => a ? a.slice(0, 4) + '…' + a.slice(-4) : '';
 const units = (raw, places) => {
   if (typeof raw !== 'string' || !/^\d+$/.test(raw) || !Number.isInteger(places)) return '—';
@@ -115,6 +116,7 @@ function merchant() {
       </div>
       <div class="field"><label for="note">Note <span class="sub">(optional)</span></label><input id="note" name="note" maxlength="120" placeholder="e.g. Studio booking" aria-describedby="note-hint"><small id="note-hint" class="sub">Visible to anyone with the link. Don’t include personal information.</small></div>
       <div class="field"><label for="wallet">Settlement wallet <span class="sub">(optional)</span></label><input id="wallet" name="wallet" maxlength="44" autocomplete="off" spellcheck="false" placeholder="Solana address that receives USDC" aria-describedby="wallet-hint"><small id="wallet-hint" class="sub">${config.mode === 'demo' ? 'Demo wallet actions are disabled.' : 'Adds a Solana Pay QR for the locked USDC amount.'}</small></div>
+      ${config.mode === 'live' ? '<div class="field"><label class="check-row"><input type="checkbox" name="cluster" value="devnet"> Devnet rehearsal <span class="sub">(optional)</span></label><small class="sub">Practice the whole flow on Solana Devnet: the QR asks for the same price in devnet SOL, which has no real value. Needs a settlement wallet.</small></div>' : ''}
       <button class="full" type="submit">Create checkout link <span class="arrow-icon" aria-hidden="true"></span></button></form><p class="error" id="err" role="alert"></p><p class="status sub" id="create-progress" role="status"></p>
       <div class="share-card reveal" id="link-card" hidden><h3>Checkout link ready</h3><p class="lock-line" id="lock-line"></p><div id="link-qr"></div><p class="break"><a id="checkout-link" href="/">Open checkout</a></p><div class="action-row"><button class="ghost" type="button" id="copy">Copy link</button></div><p role="status" class="status sub" id="copy-status"></p><p class="sub" id="issued-expiry">The signed link expires after 24 hours.</p></div>
     </section></div>`;
@@ -144,10 +146,12 @@ function merchant() {
     try {
       const payment = await api('/api/payments', input);
       link.href = '/pay/' + encodeURIComponent(payment.id);
-      document.querySelector('#lock-line').textContent = payment.usdcAmount ? `Locked at ${payment.usdcAmount} USDC (${lockSource()})` : '';
+      document.querySelector('#lock-line').textContent = payment.solAmount && payment.cluster === 'devnet'
+        ? `Devnet rehearsal: ${payment.solAmount} devnet SOL (${lockSource()}). No real value moves.`
+        : payment.usdcAmount ? `Locked at ${payment.usdcAmount} USDC (${lockSource()})` : '';
       const expiry = expiryText(payment.expiresAt);
       if (expiry) document.querySelector('#issued-expiry').textContent = 'Expires ' + expiry + '. Share only with the intended recipient.';
-      document.querySelector('#link-qr').innerHTML = payment.solanaPay ? qrBlock(payment.solanaPay, payment.usdcAmount) : '';
+      document.querySelector('#link-qr').innerHTML = payment.solanaPay ? qrBlock(payment.solanaPay, payment.cluster === 'devnet' ? payment.solAmount : payment.usdcAmount) : '';
       share.hidden = false;
       link.focus();
     } catch (error) {
@@ -376,15 +380,18 @@ function checker(payment) {
     : heading('Know the token first.', 'Review reported Solana token risks in plain language. This check is separate from any payment.', 'safety-title');
   const receipt = payment ? `<section class="receipt reveal" aria-labelledby="requested-label"><h2 id="requested-label" class="eyebrow">Requested amount</h2>
     <p class="amount">${esc(money(payment.minor / 100, payment.currency))} <span class="sub">${esc(payment.currency)}</span></p>
-    ${payment.usdcAmount ? `<p class="lock-line">Settles as <strong>${esc(payment.usdcAmount)} USDC</strong> · locked at ${lockSource()}</p>` : ''}
+    ${payment.cluster === 'devnet' && payment.solAmount ? `<p class="lock-line"><span class="pill" data-state="caution">Devnet rehearsal</span> Pays <strong>${esc(payment.solAmount)} devnet SOL</strong> · no real value · priced at ${lockSource()}</p>`
+      : payment.usdcAmount ? `<p class="lock-line">Settles as <strong>${esc(payment.usdcAmount)} USDC</strong> · locked at ${lockSource()}</p>` : ''}
+    ${config.mode === 'live' ? attributionLine() : ''}
     ${expiryText(payment.expiresAt) ? `<p class="sub">Expires ${esc(expiryText(payment.expiresAt))}.</p>` : ''}
     ${payment.note ? `<p class="break">${esc(payment.note)}</p>` : ''}
-    ${config.mode === 'live' ? (payment.solanaPay ? qrBlock(payment.solanaPay, payment.usdcAmount) : '<p class="sub">No settlement wallet on this request, so there is no Solana Pay QR.</p>') : ''}
+    ${config.mode === 'live' ? (payment.solanaPay ? qrBlock(payment.solanaPay, payment.cluster === 'devnet' ? payment.solAmount : payment.usdcAmount) : '<p class="sub">No settlement wallet on this request, so there is no Solana Pay QR.</p>') : ''}
     ${config.mode === 'demo' ? '<p class="data-mode">Demo fixtures · No funds move</p>' : walletPanel(payment)}</section>` : '';
   main.innerHTML = `<div class="layout checkout-layout"><div>${title}${receipt}</div>
     <section class="card reveal" aria-labelledby="check-title">
       <h2 id="check-title">${payment ? 'Check a token amount' : 'Token risk check'}</h2>
       <p class="sub">${payment ? 'See an indicative cost. It is not an executable swap or a payment.' : 'A check can flag risk. It cannot prove a token is safe or tradable.'}</p>
+      ${config.mode === 'live' ? attributionLine() : ''}
       <form id="check">${tokenField()}<button class="full" type="submit">${payment ? 'Preview token estimate' : 'Check token'}</button></form>
       <p class="error" id="err" role="alert"></p><p id="progress" class="status sub" role="status"></p>
       <div id="result"></div>
@@ -400,7 +407,7 @@ function walletPanel(payment) {
   return `<div class="wallet-box section-note"><h3>Wallet</h3>
     <div class="action-row"><button type="button" class="ghost sml" id="connect-wallet">Connect Solana wallet</button>${payment.solanaPay ? '<button type="button" class="ghost sml" id="check-settlement">Check settlement</button>' : ''}</div>
     <p class="status sub" id="wallet-status" role="status"></p><div id="settlement-preview"></div><p class="route-status sub" id="settle-status" role="status" hidden></p>
-    <p class="sub">Tillform never asks for keys and never creates signatures. You sign in your own wallet; it is only paid once the USDC transfer is confirmed on Solana.</p></div>`;
+    <p class="sub">Tillform never asks for keys and never creates signatures. You sign in your own wallet; it is only paid once the ${payment.cluster === 'devnet' ? 'devnet SOL transfer is confirmed on Solana Devnet' : 'USDC transfer is confirmed on Solana'}.</p></div>`;
 }
 function walletProvider() {
   if (window.phantom?.solana?.isPhantom) return { name: 'Phantom', p: window.phantom.solana };
@@ -423,7 +430,7 @@ function attachWallet(payment) {
       pending(status, found.name + ' connected: ' + address);
       preview.innerHTML = `<dl class="route-amounts reveal"><div><dt>Payer</dt><dd>${esc(short(address))}</dd></div>
         <div><dt>Merchant</dt><dd>${payment.wallet ? esc(short(payment.wallet)) : 'Not set'}</dd></div>
-        <div><dt>Amount</dt><dd>${payment.usdcAmount ? esc(payment.usdcAmount) + ' USDC' : '—'}</dd></div>
+        <div><dt>Amount</dt><dd>${payment.cluster === 'devnet' && payment.solAmount ? esc(payment.solAmount) + ' devnet SOL' : payment.usdcAmount ? esc(payment.usdcAmount) + ' USDC' : '—'}</dd></div>
         <div><dt>Signature</dt><dd>None yet · unsigned preview</dd></div></dl>`;
       connect.textContent = 'Wallet connected';
     } catch (error) {
@@ -437,7 +444,8 @@ function attachWallet(payment) {
     settle.disabled = true; settleStatus.hidden = false; pending(settleStatus, 'Looking for this checkout’s reference on Solana…', true);
     try {
       const r = await api('/api/payments/' + encodeURIComponent(payment.id) + '/settlement');
-      pending(settleStatus, r.reason + (r.signature ? ' Tx ' + short(r.signature) : ''));
+      pending(settleStatus, r.reason + (r.signature && !r.solscan ? ' Tx ' + short(r.signature) : ''));
+      if (r.solscan) settleStatus.insertAdjacentHTML('beforeend', ` <a href="${esc(r.solscan)}" rel="noreferrer">View tx ${esc(short(r.signature))} on Solscan${r.cluster === 'devnet' ? ' (Devnet)' : ''}</a>`);
       settleStatus.dataset.state = r.state === 'confirmed' ? 'covers' : r.state === 'short' ? 'underpayment' : 'unknown';
     } catch (error) { pending(settleStatus, error.message); settleStatus.dataset.state = 'error'; }
     finally { settle.disabled = false; }
@@ -495,10 +503,8 @@ if (path === '/') landing();
 try {
   config = await api('/api/config');
   const attribution = document.querySelector('[data-footer-source]');
-  if (config.mode === 'live' && config.hasCoinGeckoKey) {
-    attribution.innerHTML = '<a href="https://www.coingecko.com/en/api" rel="noreferrer">Data by CoinGecko API <span class="arrow-icon" aria-hidden="true"></span></a>';
-    attribution.hidden = false;
-  }
+  // The footer line ships visible in the HTML; only demo fixtures (no CoinGecko data) hide it.
+  if (config.mode !== 'live' || !config.hasCoinGeckoKey) attribution.hidden = true;
   if (path === '/') {
     const currency = document.querySelector('#quick-currency');
     currency.innerHTML = currencyOptions('GHS');

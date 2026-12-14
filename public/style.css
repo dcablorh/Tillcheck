@@ -273,3 +273,8 @@ body[data-page="landing"] main.wrap { width: 100%; padding-inline: 0; }
   .counter { animation:counter-enter .32s cubic-bezier(.21,.8,.3,1) both; }
   @keyframes counter-enter { from { opacity:.55; transform:translateY(9px); } }
 }
+.data-attribution { margin: .45rem 0; font: .73rem/1.45 var(--mono); color: var(--quiet); }
+.data-attribution a { color: inherit; }
+.receipt .data-attribution { color: #d7d8df; }
+.check-row { display: flex; gap: .5rem; align-items: center; }
+.check-row input { width: auto; }
