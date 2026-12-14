@@ -56,6 +56,7 @@ Merchant `Brgnq1hnyB679MmeRqaNBziVpXWwaqnaQrBdKabkNoSS`. Each request was create
 | Tests | `npm test`: 41/41 passing (signed links, FX lock, quote freshness, safety policy, route bounds, settlement, Devnet rehearsal, Solana Actions) |
 | Devnet payments | 8 finalized, listed above |
 | Screenshots (live, 14 Dec 2026) | [Devnet request with QR and Blink](docs/screenshots/tillform-01-devnet-request-blink.png) · [Checkout with attribution](docs/screenshots/tillform-02-checkout-attribution.png) · [BONK estimate and evidence](docs/screenshots/tillform-03-bonk-estimate.png) · [Live route guard](docs/screenshots/tillform-04-live-route-guard.png) · [Settled on Devnet](docs/screenshots/05-devnet-settlement-confirmed.png) |
+| Secret scan (14 Dec 2026) | Full git history (all 22 commits at scan time) and tracked files searched for the live CoinGecko key and Vercel token values, common key patterns (CG-, gh*_, AKIA, PEM, sk-) and 64-byte keypair arrays: 0 matches |
 
 ## Built since December 1
 
