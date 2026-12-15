@@ -10,7 +10,7 @@
 
 **If the live demo is down:** Use the saved checkout and route guard captures. The checked result is a blocked underpayment preview, without a payment broadcast.
 
-Use https://tillcheck.vercel.app. Keep **Data by CoinGecko API** visible. Only say "paid" if **Check settlement** returns *Settled*.
+Use https://tillcheck.vercel.app. Keep **Data by CoinGecko API** visible. Only say "paid" when the page shows the **Paid · receipt** box or **Check payment status** returns *Settled*. The full re-recorded wallet-payment shot list is kept with the project notes; the Phantom steps are: **1. Connect wallet**, **2. Pay**, approve in Phantom, then the receipt.
 
 | Time | Action | Say |
 |------|--------|-----|
@@ -19,6 +19,6 @@ Use https://tillcheck.vercel.app. Keep **Data by CoinGecko API** visible. Only s
 | 0:50–1:30 | Open link → **Use BONK** → estimate | Live estimate + plain-language evidence. Sell restriction unverified by upstream is a caution, not a pass. |
 | 1:30–2:05 | Live route guard → **Short by 3%** → blocked; **+2% buffer** → covers | Jupiter's guaranteed minimum after slippage must cover the invoice, or Tillcheck blocks it. |
 | 2:05–2:30 | Paste USDC mint | Regulated issuer controls are disclosed, not hidden; no swap needed. |
-| 2:30–3:00 | **Connect Solana wallet** → unsigned preview; **Check settlement** | You sign in your wallet; Tillcheck confirms settlement on-chain by reference. |
+| 2:30–3:00 | **1. Connect wallet** → **2. Pay** → approve in Phantom → receipt | You sign in your own wallet; Tillform confirms settlement on-chain by reference and shows a receipt. |
 
 Demo mode (`DATA_MODE=demo`) still offers fixture tokens and the fixed-invoice route practice panel for offline takes.

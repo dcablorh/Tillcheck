@@ -13,7 +13,7 @@ If you charge GH₵150 for a booking, you shouldn't have to recalculate the pric
 1. Open [Create a checkout](https://tillcheck.vercel.app/create), enter a price such as **150 GHS**, and enter a recipient address you control. For an end-to-end rehearsal, use your Devnet wallet and select **Devnet rehearsal**.
 2. Open the checkout link to see the amount due and payment QR. Preview a token such as BONK to see its price and the available risk checks.
 3. Compare the examples in **Live route guard**. A route whose minimum output is less than the invoice is blocked. If a route can't be verified, the app says so.
-4. In a rehearsal, use test SOL only, then choose **Check settlement** to check the referenced transaction. The Blink serves Devnet rehearsals only.
+4. In a rehearsal, use test SOL only. Press **1. Connect wallet**, then **2. Pay**, approve in your wallet, and the page shows a receipt once Solana confirms it. **Check payment status** looks again at any time.
 
 [Demo walkthrough](docs/demo-script.md) · [Checkout with QR and Blink](docs/screenshots/tillform-01-devnet-request-blink.png) · [Settlement confirmed](docs/screenshots/05-devnet-settlement-confirmed.png)
 
@@ -21,8 +21,9 @@ If you charge GH₵150 for a booking, you shouldn't have to recalculate the pric
 
 | Item | Result |
 |---|---|
-| Tests | `npm test`: 41/41 passing (signed links, FX lock, quote freshness, safety policy, route bounds, settlement, Devnet rehearsal, Solana Actions) |
-| Devnet payments | 9 confirmed on Devnet, listed below (6 script-signed, 2 through the Blink transaction, 1 through the in-browser wallet button) |
+| Tests | `npm test`: 44/44 passing (signed links, FX lock, quote freshness, safety policy, route bounds, settlement, Devnet rehearsal, Solana Actions, mainnet USDC transaction builder) |
+| Devnet payments | 10 confirmed on Devnet, listed below (6 script-signed, 2 through the Blink transaction, 1 with an injected test wallet, **1 approved inside the real Phantom browser extension**) |
+| Phantom extension payment (live, 15 Dec 2026) | [Phantom asks to connect](docs/screenshots/phantom-01-connect.png) · [Phantom confirm transaction](docs/screenshots/phantom-02-approve-devnet.png) · [Paid receipt and Settled on Devnet](docs/screenshots/phantom-03-receipt-settled-devnet.png) · [Transaction on Solscan](https://solscan.io/tx/545qFEXXgCKGzB7aDB4NNtvtVgWxnHtu54hM3ddN8MKmS3ogAfnRyZBpbkR5z1GMPxbCKeoxaUghTNKUKnC3jTM6?cluster=devnet) |
 | Screenshots (live, 14 Dec 2026) | [Devnet request with QR and Blink](docs/screenshots/tillform-01-devnet-request-blink.png) · [Checkout with attribution](docs/screenshots/tillform-02-checkout-attribution.png) · [BONK estimate and evidence](docs/screenshots/tillform-03-bonk-estimate.png) · [Live route guard](docs/screenshots/tillform-04-live-route-guard.png) · [Settled on Devnet](docs/screenshots/05-devnet-settlement-confirmed.png) |
 
 ## What has and hasn't been tested
@@ -31,8 +32,9 @@ If you charge GH₵150 for a booking, you shouldn't have to recalculate the pric
 |---|---|
 | Devnet rehearsal paid from the Solana Pay URL, signed by a script with test keys | Tested on Devnet (payments 1–6) |
 | Devnet rehearsal paid with the transaction from the app's Solana Action (Blink) | Tested on Devnet (payments 7–8) |
-| **Pay with connected wallet (Devnet)** in the browser: connect, build the transfer, ask the wallet to sign and send, then auto-check settlement | Tested end to end on Devnet in headless Chrome with an injected test wallet that implements Phantom's provider API (`connect`, `request({ method: 'signAndSendTransaction' })`) and signs with our own Devnet key (payment 9). **Not yet run inside the Phantom or Solflare extension itself.** |
-| Mainnet USDC checkout: QR, signed link, settlement lookup | Unit-tested only. **No live mainnet USDC payment has been made yet.** |
+| **Pay with connected wallet (Devnet)** in the browser: connect, build the transfer, ask the wallet to sign and send, then auto-check settlement | **Tested end to end in the Phantom browser extension** on Devnet (payment 10): Connect, Confirm Transaction, then "Settled on Devnet" and a receipt on the page. Also run in headless Chrome with an injected test wallet that implements Phantom's provider API (payment 9). Solflare extension not run. |
+| Mainnet USDC checkout: QR, signed link, settlement lookup | Unit-tested. **No live mainnet USDC payment has been made yet.** |
+| Mainnet USDC **Pay with connected wallet** (SPL `transfer_checked` into the merchant's USDC account, with the checkout reference) | Built and **simulated on Solana mainnet without signing or sending** (`node scripts/simulate-mainnet.mjs`): the program log shows the idempotent token-account creation and the transfer succeeding. Not yet signed by a wallet. Steps for a first tiny payment are under [Mainnet USDC test](#mainnet-usdc-test). |
 | Live route guard (Jupiter) and token evidence (CoinGecko) | Run against live mainnet data |
 
 ## Devnet payment evidence
@@ -50,6 +52,24 @@ Merchant `Brgnq1hnyB679MmeRqaNBziVpXWwaqnaQrBdKabkNoSS`. Each request was create
 | 7 | GHS 5.00 | 0.007427324 | Blink: tx built by the app's Solana Action | [`2MsnfM…GJ84`](https://solscan.io/tx/2MsnfM5PzRsT7z1HjnzXHMvMGuJRgwV5JghHGfvkNqDj55z1adsneVJCaLMe29FXdFYHpVXzKaxjVQmEdpbCGJ84?cluster=devnet) |
 | 8 | NGN 800.00 | 0.010336853 | Blink: tx built by the app's Solana Action | [`3FaUst…PvXK`](https://solscan.io/tx/3FaUstNFKTsBxsuHHuZUBLZ8dANqHcJNCCom5ABjuwWdEmRDy2up3GsNmH3fPg7rFtvRLKwmjorPFMYWRdoyPvXK?cluster=devnet) |
 | 9 | GHS 1.00 | 0.001485863 | Browser: **Pay with connected wallet**, injected test wallet (15 Dec 2026) | [`4ewSE3…kT7g`](https://solscan.io/tx/4ewSE3iwt7X5iX5iaVsAygxLPmA7NXRg5Cp7xkbLcr4c7wZsEubhBewHAgQyP46gnzJLGHLP5rTUtQ8Gy3zZkT7g?cluster=devnet) |
+| 10 | GHS 1.00 | 0.001488672 | Browser: **Pay with connected wallet**, approved in the **Phantom extension** (15 Dec 2026) | [`545qFE…jTM6`](https://solscan.io/tx/545qFEXXgCKGzB7aDB4NNtvtVgWxnHtu54hM3ddN8MKmS3ogAfnRyZBpbkR5z1GMPxbCKeoxaUghTNKUKnC3jTM6?cluster=devnet) |
+
+Payment 10 was paid from Phantom wallet `EY6Z5CT5Jd5SJXxMBSC3Bd9Cj3qSBXWhEzVt5X2NZ9CJ`, a new test wallet created for this check, on Devnet with free test SOL.
+
+![Phantom Confirm Transaction popup on Devnet](docs/screenshots/phantom-02-approve-devnet.png)
+
+![Paid receipt and Settled on Devnet](docs/screenshots/phantom-03-receipt-settled-devnet.png)
+
+## Mainnet USDC test
+
+A first real payment needs one small invoice and two wallets: a payer that holds a little USDC, and a different merchant address to receive it (a payer cannot pay itself).
+
+1. Create a request on [/create](https://tillcheck.vercel.app/create): USD **0.10**, leave **Devnet rehearsal** unticked, settlement wallet = the merchant address.
+2. Open the link in a browser with Phantom or Solflare set to mainnet. The payer needs **at least 0.10 USDC** and **about 0.003 SOL** (0.002 SOL one-time rent if the merchant has no USDC account yet, plus the fee).
+3. Press **1. Connect wallet**, then **2. Pay 0.1 USDC** and check the amount and merchant address in the wallet before approving.
+4. The page confirms through the on-chain reference and shows the receipt. Add the transaction link here once it exists.
+
+If the wallet is short, the page says so before the wallet opens. Dry run with no funds moving: `node scripts/simulate-mainnet.mjs <payer-with-usdc> <merchant>`.
 
 ## How CoinGecko data drives it
 
@@ -66,7 +86,7 @@ All calls are server-side in [`lib/data.mjs`](lib/data.mjs); the key never reach
 ## How Solana is used
 
 - **Solana Pay:** `solana:<merchant>?amount=…&spl-token=<USDC>&reference=…` (mainnet) or native devnet SOL for rehearsals, rendered as an inline QR ([`lib/solana-pay.mjs`](lib/solana-pay.mjs)).
-- **Solana Actions / Blink:** `/actions.json` maps `/pay/*` to `/api/actions/pay/*`. GET returns the action card; POST with the payer's account returns an unsigned SOL transfer that carries the checkout's reference key ([`lib/actions.mjs`](lib/actions.mjs)). Devnet rehearsal requests only.
+- **Solana Actions / Blink and wallet button:** `/actions.json` maps `/pay/*` to `/api/actions/pay/*`. GET returns the action card; POST with the payer's account returns an unsigned transaction that carries the checkout's reference key: a SOL transfer for Devnet rehearsals, or for mainnet an idempotent USDC account creation plus `transfer_checked` ([`lib/actions.mjs`](lib/actions.mjs)). Before building a mainnet transfer the server checks, in plain words, that the payer holds enough USDC and a little SOL.
 - **Route guard:** live Jupiter quote token→USDC; blocked when `otherAmountThreshold` is below the invoice ([`lib/live-route.mjs`](lib/live-route.mjs)).
 - **Settlement:** `getSignaturesForAddress(reference)` + `getTransaction` confirm the merchant's balance rose by at least the invoice ([`lib/settlement.mjs`](lib/settlement.mjs)).
 
@@ -87,9 +107,9 @@ Prices are dated by CoinGecko's last trade time when present, otherwise by fetch
 ## Limitations
 
 - Mainnet requests settle in USDC; Devnet rehearsals use devnet SOL.
-- The Blink endpoint serves Devnet rehearsal requests only; mainnet USDC links use the Solana Pay QR.
-- Devnet test payments were signed by a script, through the Blink transaction, or by an injected test wallet in the browser. None was signed inside the Phantom or Solflare extension itself.
-- No live mainnet USDC payment has been made yet; the mainnet path is covered by unit tests.
+- The Blink and the **Pay with connected wallet** button can build a mainnet USDC transfer (token account creation if missing, then `transfer_checked`); the mainnet version is simulated but not yet signed.
+- Devnet test payments were signed by a script, through the Blink transaction, by an injected test wallet, and once inside the Phantom extension. The Solflare extension has not been run.
+- No live mainnet USDC payment has been made yet; the mainnet wallet-pay path is covered by unit tests and a no-funds simulation on mainnet.
 - The token estimate is indicative; only the Jupiter route minimum is a bound, and it can move before the customer signs.
 
 ## Run locally

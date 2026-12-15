@@ -46,7 +46,7 @@ function landing() {
   main.innerHTML = `<section class="landing-hero" aria-labelledby="landing-title">
     <div class="landing-copy">
       <h1 id="landing-title">Quote in your currency. Settle in USDC.</h1>
-      <p class="hero-promise">Send a checkout link that shows your customer the original price and the locked USDC amount before they pay.</p>
+      <p class="hero-promise">Send a checkout link that shows your customer the original price and the locked USDC amount before they pay. USDC is a digital dollar, so the amount doesn’t swing with the crypto market.</p>
     </div>
     <form class="counter" id="quick-request" action="/create" method="get">
       <h2>Start a payment request</h2>
