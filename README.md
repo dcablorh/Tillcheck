@@ -22,12 +22,22 @@ If you charge GH₵150 for a booking, you shouldn't have to recalculate the pric
 | Item | Result |
 |---|---|
 | Tests | `npm test`: 41/41 passing (signed links, FX lock, quote freshness, safety policy, route bounds, settlement, Devnet rehearsal, Solana Actions) |
-| Devnet payments | 8 finalized, listed below |
+| Devnet payments | 9 confirmed on Devnet, listed below (6 script-signed, 2 through the Blink transaction, 1 through the in-browser wallet button) |
 | Screenshots (live, 14 Dec 2026) | [Devnet request with QR and Blink](docs/screenshots/tillform-01-devnet-request-blink.png) · [Checkout with attribution](docs/screenshots/tillform-02-checkout-attribution.png) · [BONK estimate and evidence](docs/screenshots/tillform-03-bonk-estimate.png) · [Live route guard](docs/screenshots/tillform-04-live-route-guard.png) · [Settled on Devnet](docs/screenshots/05-devnet-settlement-confirmed.png) |
+
+## What has and hasn't been tested
+
+| Path | Status |
+|---|---|
+| Devnet rehearsal paid from the Solana Pay URL, signed by a script with test keys | Tested on Devnet (payments 1–6) |
+| Devnet rehearsal paid with the transaction from the app's Solana Action (Blink) | Tested on Devnet (payments 7–8) |
+| **Pay with connected wallet (Devnet)** in the browser: connect, build the transfer, ask the wallet to sign and send, then auto-check settlement | Tested end to end on Devnet in headless Chrome with an injected test wallet that implements Phantom's provider API (`connect`, `request({ method: 'signAndSendTransaction' })`) and signs with our own Devnet key (payment 9). **Not yet run inside the Phantom or Solflare extension itself.** |
+| Mainnet USDC checkout: QR, signed link, settlement lookup | Unit-tested only. **No live mainnet USDC payment has been made yet.** |
+| Live route guard (Jupiter) and token evidence (CoinGecko) | Run against live mainnet data |
 
 ## Devnet payment evidence
 
-Merchant `Brgnq1hnyB679MmeRqaNBziVpXWwaqnaQrBdKabkNoSS`. Each request was created on the live app with Devnet rehearsal on. Payments 1–6 were signed by a test script from the checkout's Solana Pay URL. Payments 7–8 used the transaction returned by the app's Solana Action. All were paid in devnet SOL, which has no value.
+Merchant `Brgnq1hnyB679MmeRqaNBziVpXWwaqnaQrBdKabkNoSS`. Each request was created on the live app with Devnet rehearsal on. Payments 1–6 were signed by a test script from the checkout's Solana Pay URL. Payments 7–8 used the transaction returned by the app's Solana Action. Payment 9 used the in-browser **Pay with connected wallet** button with an injected test wallet (see above). All were paid in devnet SOL, which has no value.
 
 | # | Invoice | Devnet SOL | Path | Transaction |
 |---|---|---|---|---|
@@ -39,6 +49,7 @@ Merchant `Brgnq1hnyB679MmeRqaNBziVpXWwaqnaQrBdKabkNoSS`. Each request was create
 | 6 | GBP 1.10 | 0.024954628 | Script, Solana Pay URL | [`5pkoyk…e17B`](https://solscan.io/tx/5pkoykp4Wgmj9qNRcgYvH63gjMg9vQcKey9HAxZ9FsUELRVDk1YtT6frczpwNCWZZd2sj7NLyT59iuFfipcme17B?cluster=devnet) |
 | 7 | GHS 5.00 | 0.007427324 | Blink: tx built by the app's Solana Action | [`2MsnfM…GJ84`](https://solscan.io/tx/2MsnfM5PzRsT7z1HjnzXHMvMGuJRgwV5JghHGfvkNqDj55z1adsneVJCaLMe29FXdFYHpVXzKaxjVQmEdpbCGJ84?cluster=devnet) |
 | 8 | NGN 800.00 | 0.010336853 | Blink: tx built by the app's Solana Action | [`3FaUst…PvXK`](https://solscan.io/tx/3FaUstNFKTsBxsuHHuZUBLZ8dANqHcJNCCom5ABjuwWdEmRDy2up3GsNmH3fPg7rFtvRLKwmjorPFMYWRdoyPvXK?cluster=devnet) |
+| 9 | GHS 1.00 | 0.001485863 | Browser: **Pay with connected wallet**, injected test wallet (15 Dec 2026) | [`4ewSE3…kT7g`](https://solscan.io/tx/4ewSE3iwt7X5iX5iaVsAygxLPmA7NXRg5Cp7xkbLcr4c7wZsEubhBewHAgQyP46gnzJLGHLP5rTUtQ8Gy3zZkT7g?cluster=devnet) |
 
 ## How CoinGecko data drives it
 
@@ -77,7 +88,8 @@ Prices are dated by CoinGecko's last trade time when present, otherwise by fetch
 
 - Mainnet requests settle in USDC; Devnet rehearsals use devnet SOL.
 - The Blink endpoint serves Devnet rehearsal requests only; mainnet USDC links use the Solana Pay QR.
-- The test payments were signed by a script with test keys, not through a browser wallet extension.
+- Devnet test payments were signed by a script, through the Blink transaction, or by an injected test wallet in the browser. None was signed inside the Phantom or Solflare extension itself.
+- No live mainnet USDC payment has been made yet; the mainnet path is covered by unit tests.
 - The token estimate is indicative; only the Jupiter route minimum is a bound, and it can move before the customer signs.
 
 ## Run locally

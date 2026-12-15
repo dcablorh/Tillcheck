@@ -408,9 +408,19 @@ function checker(payment) {
 }
 function walletPanel(payment) {
   return `<div class="wallet-box section-note"><h3>Wallet</h3>
-    <div class="action-row"><button type="button" class="ghost sml" id="connect-wallet">Connect Solana wallet</button>${payment.solanaPay ? '<button type="button" class="ghost sml" id="check-settlement">Check settlement</button>' : ''}</div>
+    <div class="action-row"><button type="button" class="ghost sml" id="connect-wallet">Connect Solana wallet</button>${payment.cluster === 'devnet' && payment.solanaPay ? '<button type="button" class="ghost sml" id="pay-wallet" disabled>Pay with connected wallet (Devnet)</button>' : ''}${payment.solanaPay ? '<button type="button" class="ghost sml" id="check-settlement">Check settlement</button>' : ''}</div>
+    ${payment.cluster === 'devnet' ? '<p class="sub">Browser-wallet payment is for Devnet rehearsals: switch your wallet to Devnet first. It asks the wallet to sign the same transfer the Blink builds. Tested end to end with an injected test wallet that uses Phantom\'s provider API, not yet inside the Phantom extension itself.</p>' : '<p class="sub">Mainnet USDC: the QR and settlement check are covered by unit tests, but no live mainnet USDC payment has been made with Tillform yet.</p>'}
     <p class="status sub" id="wallet-status" role="status"></p><div id="settlement-preview"></div><p class="route-status sub" id="settle-status" role="status" hidden></p>
     <p class="sub">Tillform never asks for keys and never creates signatures. You sign in your own wallet; it is only paid once the ${payment.cluster === 'devnet' ? 'devnet SOL transfer is confirmed on Solana Devnet' : 'USDC transfer is confirmed on Solana'}.</p></div>`;
+}
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function base58(bytes) {
+  let n = 0n;
+  for (const b of bytes) n = n * 256n + BigInt(b);
+  let out = '';
+  while (n > 0n) { out = B58[Number(n % 58n)] + out; n /= 58n; }
+  for (const b of bytes) { if (b !== 0) break; out = '1' + out; }
+  return out;
 }
 function walletProvider() {
   if (window.phantom?.solana?.isPhantom) return { name: 'Phantom', p: window.phantom.solana };
@@ -422,6 +432,8 @@ function attachWallet(payment) {
   const status = document.querySelector('#wallet-status');
   const preview = document.querySelector('#settlement-preview');
   const connect = document.querySelector('#connect-wallet');
+  const pay = document.querySelector('#pay-wallet');
+  let connected = null;
   connect.addEventListener('click', async () => {
     const found = walletProvider();
     if (!found) { pending(status, 'No Phantom or Solflare extension found in this browser. If this request has a QR, scan it with a mobile wallet instead.'); return; }
@@ -436,6 +448,8 @@ function attachWallet(payment) {
         <div><dt>Amount</dt><dd>${payment.cluster === 'devnet' && payment.solAmount ? esc(payment.solAmount) + ' devnet SOL' : payment.usdcAmount ? esc(payment.usdcAmount) + ' USDC' : '—'}</dd></div>
         <div><dt>Signature</dt><dd>None yet · unsigned preview</dd></div></dl>`;
       connect.textContent = 'Wallet connected';
+      connected = { found, address };
+      if (pay) pay.disabled = false;
     } catch (error) {
       connect.disabled = false;
       pending(status, 'Wallet connection was cancelled or failed: ' + (error?.message ?? 'unknown error'));
@@ -443,15 +457,41 @@ function attachWallet(payment) {
   });
   const settle = document.querySelector('#check-settlement');
   const settleStatus = document.querySelector('#settle-status');
-  settle?.addEventListener('click', async () => {
-    settle.disabled = true; settleStatus.hidden = false; pending(settleStatus, 'Looking for this checkout’s reference on Solana…', true);
+  const checkSettlement = async () => {
+    settleStatus.hidden = false; pending(settleStatus, 'Looking for this checkout’s reference on Solana…', true);
     try {
       const r = await api('/api/payments/' + encodeURIComponent(payment.id) + '/settlement');
       pending(settleStatus, r.reason + (r.signature && !r.solscan ? ' Tx ' + short(r.signature) : ''));
       if (r.solscan) settleStatus.insertAdjacentHTML('beforeend', ` <a href="${esc(r.solscan)}" rel="noreferrer">View tx ${esc(short(r.signature))} on Solscan${r.cluster === 'devnet' ? ' (Devnet)' : ''}</a>`);
       settleStatus.dataset.state = r.state === 'confirmed' ? 'covers' : r.state === 'short' ? 'underpayment' : 'unknown';
-    } catch (error) { pending(settleStatus, error.message); settleStatus.dataset.state = 'error'; }
-    finally { settle.disabled = false; }
+      return r.state;
+    } catch (error) { pending(settleStatus, error.message); settleStatus.dataset.state = 'error'; return 'error'; }
+  };
+  settle?.addEventListener('click', async () => {
+    settle.disabled = true;
+    try { await checkSettlement(); } finally { settle.disabled = false; }
+  });
+  pay?.addEventListener('click', async () => {
+    if (!connected) return;
+    const { found, address } = connected;
+    if (typeof found.p.request !== 'function') { pending(status, found.name + ' does not accept transaction requests from this page. Scan the QR or open the Blink instead.'); return; }
+    pay.disabled = true; pending(status, 'Building the Devnet transfer, then asking ' + found.name + ' to sign it…', true);
+    try {
+      const res = await fetch('/api/actions/pay/' + encodeURIComponent(payment.id), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account: address }) });
+      const built = await res.json().catch(() => ({}));
+      if (!res.ok || typeof built.transaction !== 'string') throw new Error(built.message || 'Could not build the transfer.');
+      const bytes = Uint8Array.from(atob(built.transaction), c => c.charCodeAt(0));
+      const sent = await found.p.request({ method: 'signAndSendTransaction', params: { message: base58(bytes) } });
+      const signature = String(sent?.signature ?? sent ?? '');
+      if (!signature) throw new Error('The wallet did not return a signature.');
+      pending(status, 'Sent from ' + found.name + ' · signature ' + short(signature) + '. Not paid until Solana confirms it; checking now.');
+      for (let i = 0; i < 10; i++) {
+        await new Promise(r => setTimeout(r, 3000));
+        if (await checkSettlement() === 'confirmed') break;
+      }
+    } catch (error) {
+      pending(status, 'Payment was not sent: ' + (error?.message ?? 'unknown error'));
+    } finally { pay.disabled = false; }
   });
 }
 function liveRoutePanel() {
