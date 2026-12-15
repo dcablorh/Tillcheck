@@ -79,7 +79,7 @@ describe('Solana Actions (Devnet rehearsal Blink)', () => {
       assert.doesNotMatch(String(url), /devnet/);
       if (method === 'getLatestBlockhash') return Response.json({ result: { value: { blockhash } } });
       if (method === 'getBalance') return Response.json({ result: { value: 5_000_000 } });
-      if (method === 'getTokenAccountBalance') return usdc === null ? Response.json({ error: { code: -32602, message: 'could not find account' } }) : Response.json({ result: { value: { amount: usdc } } });
+      if (method === 'getTokenAccountBalance') return usdc === null ? Response.json({ error: { code: -32602, message: 'Invalid param: could not find account' } }) : Response.json({ result: { value: { amount: usdc } } });
       if (method === 'getAccountInfo') return Response.json({ result: { value: null } });
       throw new Error('unexpected ' + method);
     };
@@ -102,6 +102,8 @@ describe('Solana Actions (Devnet rehearsal Blink)', () => {
       assert.equal(low.status, 400);
       assert.match((await low.json()).message, /has 0\.20 USDC, but this checkout needs 1\.00 USDC/);
       usdc = '0';
+      assert.match((await (await post(token)).json()).message, /no USDC on Solana yet/);
+      usdc = null;
       assert.match((await (await post(token)).json()).message, /no USDC on Solana yet/);
       const none = signPayment(merchantPrice({ currency: 'USD', amount: '1.00' }), { secret, usdcAtomic: '1000000' });
       assert.equal((await post(none)).status, 400);
