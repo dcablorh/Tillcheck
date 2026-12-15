@@ -379,12 +379,12 @@ function checker(payment) {
   document.title = payment ? 'Checkout · Tillform' : 'Token safety · Tillform';
   document.body.dataset.page = payment ? 'checkout' : 'safety';
   const title = payment
-    ? '<h1 class="checkout-title">Review your checkout.</h1>'
+    ? '<h1 class="checkout-title">Review and pay.</h1>'
     : heading('Know the token first.', 'Review reported Solana token risks in plain language. This check is separate from any payment.', 'safety-title');
-  const receipt = payment ? `<section class="receipt reveal" aria-labelledby="requested-label"><h2 id="requested-label" class="eyebrow">Requested amount</h2>
+  const receipt = payment ? `<section class="receipt reveal" aria-labelledby="requested-label"><h2 id="requested-label" class="eyebrow">Amount due</h2>
     <p class="amount">${esc(money(payment.minor / 100, payment.currency))} <span class="sub">${esc(payment.currency)}</span></p>
     ${payment.cluster === 'devnet' && payment.solAmount ? `<p class="lock-line"><strong>Devnet rehearsal</strong> · Pays <strong>${esc(payment.solAmount)} devnet SOL</strong> · no real value · priced at ${lockSource()}</p>`
-      : payment.usdcAmount ? `<p class="lock-line">Settles as <strong>${esc(payment.usdcAmount)} USDC</strong> · locked at ${lockSource()}</p>` : ''}
+      : payment.usdcAmount ? `<p class="lock-line">You pay <strong>${esc(payment.usdcAmount)} USDC</strong> (a digital dollar) · price locked using ${lockSource()}</p>` : ''}
     ${config.mode === 'live' ? attributionLine() : ''}
     ${expiryText(payment.expiresAt) ? `<p class="sub">Expires ${esc(expiryText(payment.expiresAt))}.</p>` : ''}
     ${payment.note ? `<p class="break">${esc(payment.note)}</p>` : ''}
@@ -392,8 +392,8 @@ function checker(payment) {
     ${config.mode === 'demo' ? '<p class="data-mode">Demo fixtures · No funds move</p>' : walletPanel(payment)}</section>` : '';
   main.innerHTML = `<div class="layout checkout-layout"><div>${title}${receipt}</div>
     <section class="card reveal" aria-labelledby="check-title">
-      <h2 id="check-title">${payment ? 'Check a token amount' : 'Token risk check'}</h2>
-      <p class="sub">${payment ? 'See an indicative cost. It is not an executable swap or a payment.' : 'A check can flag risk. It cannot prove a token is safe or tradable.'}</p>
+      <h2 id="check-title">${payment ? 'Optional: paying with another token?' : 'Token risk check'}</h2>
+      <p class="sub">${payment ? 'Most people pay with USDC and can skip this. If you hold a different token, you can preview roughly what it would cost. It is not a swap or a payment.' : 'A check can flag risk. It cannot prove a token is safe or tradable.'}</p>
       ${config.mode === 'live' ? attributionLine() : ''}
       <form id="check">${tokenField()}<button class="full" type="submit">${payment ? 'Preview token estimate' : 'Check token'}</button></form>
       <p class="error" id="err" role="alert"></p><p id="progress" class="status sub" role="status"></p>
@@ -407,11 +407,15 @@ function checker(payment) {
   if (payment && config.mode === 'live') attachWallet(payment);
 }
 function walletPanel(payment) {
-  return `<div class="wallet-box section-note"><h3>Wallet</h3>
-    <div class="action-row"><button type="button" class="ghost sml" id="connect-wallet">Connect Solana wallet</button>${payment.cluster === 'devnet' && payment.solanaPay ? '<button type="button" class="ghost sml" id="pay-wallet" disabled>Pay with connected wallet (Devnet)</button>' : ''}${payment.solanaPay ? '<button type="button" class="ghost sml" id="check-settlement">Check settlement</button>' : ''}</div>
-    ${payment.cluster === 'devnet' ? '<p class="sub">Browser-wallet payment is for Devnet rehearsals: switch your wallet to Devnet first. It asks the wallet to sign the same transfer the Blink builds. Tested end to end with an injected test wallet that uses Phantom\'s provider API, not yet inside the Phantom extension itself.</p>' : '<p class="sub">Mainnet USDC: the QR and settlement check are covered by unit tests, but no live mainnet USDC payment has been made with Tillform yet.</p>'}
+  const devnet = payment.cluster === 'devnet';
+  const amount = devnet ? payment.solAmount + ' devnet SOL' : (payment.usdcAmount ?? '') + ' USDC';
+  const canPay = Boolean(payment.solanaPay);
+  return `<div class="wallet-box section-note"><h3>Pay from your wallet</h3>
+    <ol class="how-to-pay"><li><strong>Connect</strong> your Phantom or Solflare wallet.</li><li><strong>Press Pay</strong> and approve it in your wallet.</li><li><strong>Get your receipt.</strong> It only counts as paid once Solana confirms it.</li></ol>
+    <div class="action-row"><button type="button" class="ghost sml" id="connect-wallet">1. Connect wallet</button>${canPay ? '<button type="button" class="ghost sml" id="pay-wallet" disabled>2. Pay ' + esc(amount) + (devnet ? ' (Devnet)' : '') + '</button>' : ''}${canPay ? '<button type="button" class="ghost sml" id="check-settlement">Check payment status</button>' : ''}</div>
+    ${devnet ? '<p class="sub">Practice mode: this uses free test SOL on Solana Devnet. In Phantom, turn on Settings → Developer Settings → Testnet Mode first.</p>' : '<p class="sub"><strong>Real money.</strong> This pays <strong>' + esc(payment.usdcAmount ?? '') + ' USDC</strong> (a digital dollar) on Solana. Check the amount and the merchant address in your wallet before you approve. You also need a few cents of SOL for the network fee.</p>'}
     <p class="status sub" id="wallet-status" role="status"></p><div id="settlement-preview"></div><p class="route-status sub" id="settle-status" role="status" hidden></p>
-    <p class="sub">Tillform never asks for keys and never creates signatures. You sign in your own wallet; it is only paid once the ${payment.cluster === 'devnet' ? 'devnet SOL transfer is confirmed on Solana Devnet' : 'USDC transfer is confirmed on Solana'}.</p></div>`;
+    <p class="sub">Tillform never asks for your keys or recovery phrase. You sign in your own wallet.${canPay ? '' : ' This request has no settlement wallet, so it can’t be paid from here.'}</p></div>`;
 }
 const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 function base58(bytes) {
@@ -428,42 +432,68 @@ function walletProvider() {
   if (window.solana?.connect) return { name: 'Solana wallet', p: window.solana };
   return null;
 }
+const walletMessage = (error, found) => {
+  const text = String(error?.message ?? error ?? '');
+  if (error?.code === 4001 || /reject|declin|denied|cancel|closed/i.test(text)) return 'You cancelled in your wallet, so nothing was sent. Press Pay when you’re ready to try again.';
+  if (/insufficient|not enough|0x1\b|no record of a prior credit|attempt to debit/i.test(text)) return 'Your wallet doesn’t have enough funds for this payment plus the small network fee. Add funds, then press Pay again.';
+  if (/blockhash|expired|timed out|timeout/i.test(text)) return 'The payment took too long to approve and timed out. Press Pay again to get a fresh one.';
+  if (/network|cluster|genesis|devnet|testnet|mainnet/i.test(text)) return 'Your wallet looks to be on a different Solana network than this checkout. Switch the network in ' + found.name + ' and try again.';
+  if (/simulat|revert|failed/i.test(text)) return found.name + ' couldn’t prepare this payment. Check that the wallet has enough funds and is on the right network, then try again.';
+  return found.name + ' couldn’t send the payment' + (text ? ' (' + text.slice(0, 120) + ')' : '') + '. No payment was confirmed, so you haven’t paid yet. Try again.';
+};
 function attachWallet(payment) {
   const status = document.querySelector('#wallet-status');
   const preview = document.querySelector('#settlement-preview');
   const connect = document.querySelector('#connect-wallet');
   const pay = document.querySelector('#pay-wallet');
+  const devnet = payment.cluster === 'devnet';
+  const amountText = devnet && payment.solAmount ? payment.solAmount + ' devnet SOL' : payment.usdcAmount ? payment.usdcAmount + ' USDC' : '—';
   let connected = null;
   connect.addEventListener('click', async () => {
     const found = walletProvider();
-    if (!found) { pending(status, 'No Phantom or Solflare extension found in this browser. If this request has a QR, scan it with a mobile wallet instead.'); return; }
-    connect.disabled = true; pending(status, 'Waiting for ' + found.name + '…', true);
+    if (!found) { pending(status, 'We couldn’t find a Phantom or Solflare wallet in this browser. Install one (for example from phantom.com), reload this page, and try again. On a phone, scan the QR code with your wallet app instead.'); return; }
+    connect.disabled = true; pending(status, 'Waiting for ' + found.name + '. Approve the connection in the wallet window…', true);
     try {
       const res = await found.p.connect();
       const address = (res?.publicKey ?? found.p.publicKey)?.toString();
       if (!address) throw new Error('No address returned.');
-      pending(status, found.name + ' connected: ' + address);
-      preview.innerHTML = `<dl class="route-amounts reveal"><div><dt>Payer</dt><dd>${esc(short(address))}</dd></div>
-        <div><dt>Merchant</dt><dd>${payment.wallet ? esc(short(payment.wallet)) : 'Not set'}</dd></div>
-        <div><dt>Amount</dt><dd>${payment.cluster === 'devnet' && payment.solAmount ? esc(payment.solAmount) + ' devnet SOL' : payment.usdcAmount ? esc(payment.usdcAmount) + ' USDC' : '—'}</dd></div>
-        <div><dt>Signature</dt><dd>None yet · unsigned preview</dd></div></dl>`;
+      pending(status, found.name + ' connected: ' + short(address) + '. Next, press Pay.');
+      preview.innerHTML = `<dl class="route-amounts reveal"><div><dt>You pay from</dt><dd>${esc(short(address))}</dd></div>
+        <div><dt>Merchant gets</dt><dd>${payment.wallet ? esc(short(payment.wallet)) : 'Not set'}</dd></div>
+        <div><dt>Amount</dt><dd>${esc(amountText)}</dd></div>
+        <div><dt>Status</dt><dd>Not paid yet</dd></div></dl>`;
       connect.textContent = 'Wallet connected';
       connected = { found, address };
       if (pay) pay.disabled = false;
     } catch (error) {
       connect.disabled = false;
-      pending(status, 'Wallet connection was cancelled or failed: ' + (error?.message ?? 'unknown error'));
+      pending(status, error?.code === 4001 || /reject|declin|denied|cancel|closed/i.test(String(error?.message)) ? 'The wallet connection was cancelled. Press Connect wallet to try again.' : 'We couldn’t connect to ' + found.name + '. Unlock the wallet, then press Connect wallet again.');
     }
   });
   const settle = document.querySelector('#check-settlement');
   const settleStatus = document.querySelector('#settle-status');
+  const renderReceipt = (r, address) => {
+    preview.innerHTML = `<div class="receipt-box" role="status"><h3>Paid · receipt</h3><dl class="route-amounts reveal">
+      <div><dt>Amount</dt><dd>${esc(amountText)}${payment.currency ? ' (' + esc(money(payment.minor / 100, payment.currency)) + ')' : ''}</dd></div>
+      <div><dt>Paid to</dt><dd>${esc(short(payment.wallet))}</dd></div>
+      ${address ? '<div><dt>Paid from</dt><dd>' + esc(short(address)) + '</dd></div>' : ''}
+      <div><dt>Network</dt><dd>${devnet ? 'Solana Devnet (test money)' : 'Solana mainnet'}</dd></div>
+      <div><dt>Confirmed</dt><dd>${esc(new Date(r.checkedAt ?? Date.now()).toUTCString())}</dd></div>
+      <div><dt>Transaction</dt><dd>${r.solscan ? '<a href="' + esc(r.solscan) + '" rel="noreferrer">' + esc(short(r.signature)) + ' on Solscan</a>' : esc(short(r.signature))}</dd></div></dl>
+      <p class="sub">Keep this page or the transaction link as your proof of payment.</p></div>`;
+  };
   const checkSettlement = async () => {
-    settleStatus.hidden = false; pending(settleStatus, 'Looking for this checkout’s reference on Solana…', true);
+    settleStatus.hidden = false; pending(settleStatus, 'Looking for your payment on Solana…', true);
     try {
       const r = await api('/api/payments/' + encodeURIComponent(payment.id) + '/settlement');
-      pending(settleStatus, r.reason + (r.signature && !r.solscan ? ' Tx ' + short(r.signature) : ''));
-      if (r.solscan) settleStatus.insertAdjacentHTML('beforeend', ` <a href="${esc(r.solscan)}" rel="noreferrer">View tx ${esc(short(r.signature))} on Solscan${r.cluster === 'devnet' ? ' (Devnet)' : ''}</a>`);
+      const message = r.state === 'pending' ? 'No payment found yet. If you just paid, wait about 30 seconds and press Check payment status again.'
+        : r.state === 'short' ? 'A payment arrived, but it is less than the amount due, so this checkout is not paid in full. Contact the merchant.'
+        : r.state === 'unavailable' ? 'We couldn’t reach Solana to check right now. Your payment is not confirmed yet. Try again in a moment.'
+        : r.reason;
+      pending(settleStatus, message);
+      if (r.state !== 'confirmed' && r.solscan) settleStatus.insertAdjacentHTML('beforeend', ` <a href="${esc(r.solscan)}" rel="noreferrer">View transaction ${esc(short(r.signature))} on Solscan${r.cluster === 'devnet' ? ' (Devnet)' : ''}</a>`);
       settleStatus.dataset.state = r.state === 'confirmed' ? 'covers' : r.state === 'short' ? 'underpayment' : 'unknown';
+      if (r.state === 'confirmed') renderReceipt(r, connected?.address);
       return r.state;
     } catch (error) { pending(settleStatus, error.message); settleStatus.dataset.state = 'error'; return 'error'; }
   };
@@ -474,23 +504,27 @@ function attachWallet(payment) {
   pay?.addEventListener('click', async () => {
     if (!connected) return;
     const { found, address } = connected;
-    if (typeof found.p.request !== 'function') { pending(status, found.name + ' does not accept transaction requests from this page. Scan the QR or open the Blink instead.'); return; }
-    pay.disabled = true; pending(status, 'Building the Devnet transfer, then asking ' + found.name + ' to sign it…', true);
+    if (typeof found.p.request !== 'function') { pending(status, found.name + ' can’t take a payment request from this page. Scan the QR code with your wallet app instead.'); return; }
+    pay.disabled = true; pending(status, 'Preparing your payment, then asking ' + found.name + ' to approve it…', true);
     try {
       const res = await fetch('/api/actions/pay/' + encodeURIComponent(payment.id), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account: address }) });
       const built = await res.json().catch(() => ({}));
-      if (!res.ok || typeof built.transaction !== 'string') throw new Error(built.message || 'Could not build the transfer.');
+      if (!res.ok || typeof built.transaction !== 'string') throw Object.assign(new Error(built.message || 'Could not build the transfer.'), { plain: Boolean(built.message) });
       const bytes = Uint8Array.from(atob(built.transaction), c => c.charCodeAt(0));
+      pending(status, 'Approve the payment in ' + found.name + '. Check the amount and merchant address first.', true);
       const sent = await found.p.request({ method: 'signAndSendTransaction', params: { message: base58(bytes) } });
       const signature = String(sent?.signature ?? sent ?? '');
       if (!signature) throw new Error('The wallet did not return a signature.');
-      pending(status, 'Sent from ' + found.name + ' · signature ' + short(signature) + '. Not paid until Solana confirms it; checking now.');
-      for (let i = 0; i < 10; i++) {
+      pending(status, 'Sent from ' + found.name + ' (' + short(signature) + '). Waiting for Solana to confirm it…', true);
+      let state = 'pending';
+      for (let i = 0; i < 15; i++) {
         await new Promise(r => setTimeout(r, 3000));
-        if (await checkSettlement() === 'confirmed') break;
+        state = await checkSettlement();
+        if (state === 'confirmed') break;
       }
+      pending(status, state === 'confirmed' ? 'Payment confirmed. Your receipt is below.' : 'Sent, but Solana hasn’t confirmed it yet. Press Check payment status in a moment.');
     } catch (error) {
-      pending(status, 'Payment was not sent: ' + (error?.message ?? 'unknown error'));
+      pending(status, error?.plain ? error.message : walletMessage(error, found));
     } finally { pay.disabled = false; }
   });
 }

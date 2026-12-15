@@ -278,3 +278,6 @@ body[data-page="landing"] main.wrap { width: 100%; padding-inline: 0; }
 .receipt .data-attribution { color: #d7d8df; }
 .check-row { display: flex; gap: .5rem; align-items: center; }
 .check-row input { width: auto; }
+.how-to-pay { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: .78rem; }
+.receipt-box { display: grid; gap: 6px; border: 1px solid var(--line-dark); border-radius: var(--radius); padding: 11px 13px; }
+.receipt-box h3 { font-size: 1.1rem; margin: 0; }
