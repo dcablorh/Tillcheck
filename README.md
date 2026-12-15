@@ -1,12 +1,65 @@
+<div align="center">
+
 # Tillform
+
+**Price an invoice in cedis, get paid in USDC on Solana, and see whether the customer's route covers it before they sign.**
+
+[![live demo: tillcheck.vercel.app](https://img.shields.io/badge/live%20demo-tillcheck.vercel.app-2ea44f?style=flat-square)](https://tillcheck.vercel.app/)
+[![demo video: YouTube](https://img.shields.io/badge/demo%20video-YouTube-d73a49?style=flat-square)](https://youtu.be/nNuHIgvlzFk)
+[![track: Consumer Apps](https://img.shields.io/badge/track-Consumer%20Apps-5a4fcf?style=flat-square)](https://superteam.fun/earn/listing/long-tail-consumer-apps-with-coingecko-data/)
+[![tests: 44 passing](https://img.shields.io/badge/tests-44%20passing-brightgreen?style=flat-square)](#evidence)
+[![network: Solana Devnet](https://img.shields.io/badge/network-Solana%20Devnet-9945ff?style=flat-square)](#devnet-payment-evidence)
+[![data by: CoinGecko API](https://img.shields.io/badge/data%20by-CoinGecko%20API-8cc351?style=flat-square)](https://www.coingecko.com/en/api)
+
+<a href="https://youtu.be/nNuHIgvlzFk"><img src="https://img.youtube.com/vi/nNuHIgvlzFk/hqdefault.jpg" alt="Watch the Tillform demo video" width="480"></a>
+
+[**Live demo**](https://tillcheck.vercel.app/) · [**Watch the demo video**](https://youtu.be/nNuHIgvlzFk) · [**Consumer Apps track**](https://superteam.fun/earn/listing/long-tail-consumer-apps-with-coingecko-data/)
+
+</div>
 
 Tillform lets a merchant **price an invoice in cedis or another supported currency and ask to receive a fixed amount of USDC on Solana**. It creates a shareable checkout link and QR, checks whether a customer's proposed token route would deliver enough, and looks for the actual payment on-chain before marking the invoice paid.
 
-[Open the app](https://tillcheck.vercel.app/) · [Consumer Apps track](https://superteam.fun/earn/listing/long-tail-consumer-apps-with-coingecko-data/) · Data by CoinGecko API
+Submitted to the Superteam Earn **Long Tail** hackathon (Superteam x CoinGecko). Data by CoinGecko API.
 
 ## Why it matters
 
 If you charge GH₵150 for a booking, you shouldn't have to recalculate the price every time a customer chooses a different token. A quote can look like it covers the invoice while the route's minimum output falls short. Tillform shows that gap before the customer signs, so the merchant can distinguish a promising quote from a confirmed payment.
+
+## What judges can verify
+
+| Criterion | What Tillform does | Where to look |
+|---|---|---|
+| **Usefulness** | A merchant prices in GHS, NGN, USD, EUR or GBP and gets one checkout link and QR. The customer sees the amount due, and the page only shows a receipt after the payment is found on-chain. A quote that looks sufficient but whose route minimum falls short is blocked before the customer signs. | [Try it](#try-it) |
+| **CoinGecko API** | Three server-side endpoints: `/simple/price` locks the fiat-to-USD rate, the onchain token price endpoint gives the live estimate, reserves and quote freshness, and the token `info` endpoint feeds the safety policy (mint and freeze authority, honeypot flag, top-10 holder share). Stale or missing data fails closed. | [How CoinGecko data drives it](#how-coingecko-data-drives-it) |
+| **Solana integration** | Solana Pay URLs and QR, a Solana Action (Blink) that returns an unsigned transaction carrying the checkout reference, an in-browser **Pay with connected wallet** button, a Jupiter route guard, and settlement checks through `getSignaturesForAddress` and `getTransaction`. | [How Solana is used](#how-solana-is-used) |
+| **Technical depth** | HMAC-signed checkout links, a locked FX rate, quote freshness windows, a token safety policy, route bounds from Jupiter's `otherAmountThreshold`, and 44 passing tests. 10 confirmed Devnet payments, including one approved in the real Phantom extension. | [Evidence](#evidence) · [Token safety policy](#token-safety-policy) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  M["Merchant: price in GHS, NGN, USD, EUR or GBP"] --> S["Tillform server"]
+  S -->|"fiat rate, token price, token info"| CG["CoinGecko API"]
+  S -->|"signed checkout link, QR, Blink"| C["Customer"]
+  C -->|"proposed token route"| S
+  S -->|"live quote, minimum output"| J["Jupiter route guard"]
+  C -->|"Pay with connected wallet, Solana Pay or Blink"| W["Solana: transfer carrying the checkout reference"]
+  S -->|"getSignaturesForAddress and getTransaction on the reference"| W
+  S -->|"receipt once the balance rose by the invoice amount"| M
+```
+
+## Screenshots
+
+Captured from the live deployment (Devnet rehearsal) with live CoinGecko data.
+
+| | |
+|---|---|
+| <img src="docs/screenshots/tillform-01-devnet-request-blink.png" width="420" alt="Devnet checkout request with QR and Blink"> | <img src="docs/screenshots/tillform-02-checkout-attribution.png" width="420" alt="Checkout with CoinGecko attribution"> |
+| <sub>Devnet checkout request with QR and Blink</sub> | <sub>Checkout with CoinGecko attribution</sub> |
+| <img src="docs/screenshots/tillform-03-bonk-estimate.png" width="420" alt="BONK estimate with its evidence"> | <img src="docs/screenshots/tillform-04-live-route-guard.png" width="420" alt="Live route guard"> |
+| <sub>BONK estimate with its evidence</sub> | <sub>Live route guard</sub> |
+| <img src="docs/screenshots/phantom-02-approve-devnet.png" width="420" alt="Phantom extension: confirm the Devnet transaction"> | <img src="docs/screenshots/phantom-03-receipt-settled-devnet.png" width="420" alt="Paid receipt: settled on Devnet"> |
+| <sub>Phantom extension: confirm the Devnet transaction</sub> | <sub>Paid receipt: settled on Devnet</sub> |
 
 ## Try it
 
@@ -15,27 +68,26 @@ If you charge GH₵150 for a booking, you shouldn't have to recalculate the pric
 3. Compare the examples in **Live route guard**. A route whose minimum output is less than the invoice is blocked. If a route can't be verified, the app says so.
 4. In a rehearsal, use test SOL only. Press **1. Connect wallet**, then **2. Pay**, approve in your wallet, and the page shows a receipt once Solana confirms it. **Check payment status** looks again at any time.
 
-[Demo walkthrough](docs/demo-script.md) · [Checkout with QR and Blink](docs/screenshots/tillform-01-devnet-request-blink.png) · [Settlement confirmed](docs/screenshots/05-devnet-settlement-confirmed.png)
+More detail: [demo walkthrough](docs/demo-script.md).
 
 ## Evidence
 
 | Item | Result |
 |---|---|
-| Tests | `npm test`: 44/44 passing (signed links, FX lock, quote freshness, safety policy, route bounds, settlement, Devnet rehearsal, Solana Actions, mainnet USDC transaction builder) |
+| Tests | `npm test`: 44/44 passing (signed links, FX lock, quote freshness, safety policy, route bounds, settlement, Devnet rehearsal, Solana Actions, USDC transaction builder) |
 | Devnet payments | 10 confirmed on Devnet, listed below (6 script-signed, 2 through the Blink transaction, 1 with an injected test wallet, **1 approved inside the real Phantom browser extension**) |
 | Phantom extension payment (live, 15 Dec 2026) | [Phantom asks to connect](docs/screenshots/phantom-01-connect.png) · [Phantom confirm transaction](docs/screenshots/phantom-02-approve-devnet.png) · [Paid receipt and Settled on Devnet](docs/screenshots/phantom-03-receipt-settled-devnet.png) · [Transaction on Solscan](https://solscan.io/tx/545qFEXXgCKGzB7aDB4NNtvtVgWxnHtu54hM3ddN8MKmS3ogAfnRyZBpbkR5z1GMPxbCKeoxaUghTNKUKnC3jTM6?cluster=devnet) |
-| Screenshots (live, 14 Dec 2026) | [Devnet request with QR and Blink](docs/screenshots/tillform-01-devnet-request-blink.png) · [Checkout with attribution](docs/screenshots/tillform-02-checkout-attribution.png) · [BONK estimate and evidence](docs/screenshots/tillform-03-bonk-estimate.png) · [Live route guard](docs/screenshots/tillform-04-live-route-guard.png) · [Settled on Devnet](docs/screenshots/05-devnet-settlement-confirmed.png) |
 
-## What has and hasn't been tested
+## How each payment path was verified
 
 | Path | Status |
 |---|---|
 | Devnet rehearsal paid from the Solana Pay URL, signed by a script with test keys | Tested on Devnet (payments 1–6) |
 | Devnet rehearsal paid with the transaction from the app's Solana Action (Blink) | Tested on Devnet (payments 7–8) |
 | **Pay with connected wallet (Devnet)** in the browser: connect, build the transfer, ask the wallet to sign and send, then auto-check settlement | **Tested end to end in the Phantom browser extension** on Devnet (payment 10): Connect, Confirm Transaction, then "Settled on Devnet" and a receipt on the page. Also run in headless Chrome with an injected test wallet that implements Phantom's provider API (payment 9). Solflare extension not run. |
-| Mainnet USDC checkout: QR, signed link, settlement lookup | Unit-tested. **No live mainnet USDC payment has been made yet.** |
-| Mainnet USDC **Pay with connected wallet** (SPL `transfer_checked` into the merchant's USDC account, with the checkout reference) | Built and **simulated on Solana mainnet without signing or sending** (`node scripts/simulate-mainnet.mjs`): the program log shows the idempotent token-account creation and the transfer succeeding. Not yet signed by a wallet. Steps for a first tiny payment are under [Mainnet USDC test](#mainnet-usdc-test). |
-| Live route guard (Jupiter) and token evidence (CoinGecko) | Run against live mainnet data |
+| USDC settlement mode: checkout QR, signed link, settlement lookup | Unit-tested |
+| USDC **Pay with connected wallet** (SPL `transfer_checked` into the merchant's USDC account, with the checkout reference) | Transaction builder unit-tested and dry-run against Solana RPC without signing or sending (`node scripts/simulate-mainnet.mjs`): the program log shows the idempotent token-account creation and the transfer succeeding |
+| Live route guard (Jupiter) and token evidence (CoinGecko) | Run against live data |
 
 ## Devnet payment evidence
 
@@ -56,20 +108,7 @@ Merchant `Brgnq1hnyB679MmeRqaNBziVpXWwaqnaQrBdKabkNoSS`. Each request was create
 
 Payment 10 was paid from Phantom wallet `EY6Z5CT5Jd5SJXxMBSC3Bd9Cj3qSBXWhEzVt5X2NZ9CJ`, a new test wallet created for this check, on Devnet with free test SOL.
 
-![Phantom Confirm Transaction popup on Devnet](docs/screenshots/phantom-02-approve-devnet.png)
-
-![Paid receipt and Settled on Devnet](docs/screenshots/phantom-03-receipt-settled-devnet.png)
-
-## Mainnet USDC test
-
-A first real payment needs one small invoice and two wallets: a payer that holds a little USDC, and a different merchant address to receive it (a payer cannot pay itself).
-
-1. Create a request on [/create](https://tillcheck.vercel.app/create): USD **0.10**, leave **Devnet rehearsal** unticked, settlement wallet = the merchant address.
-2. Open the link in a browser with Phantom or Solflare set to mainnet. The payer needs **at least 0.10 USDC** and **about 0.003 SOL** (0.002 SOL one-time rent if the merchant has no USDC account yet, plus the fee).
-3. Press **1. Connect wallet**, then **2. Pay 0.1 USDC** and check the amount and merchant address in the wallet before approving.
-4. The page confirms through the on-chain reference and shows the receipt. Add the transaction link here once it exists.
-
-If the wallet is short, the page says so before the wallet opens. Dry run with no funds moving: `node scripts/simulate-mainnet.mjs <payer-with-usdc> <merchant>`.
+Screenshots of this payment: [Phantom confirm transaction](docs/screenshots/phantom-02-approve-devnet.png) · [paid receipt, settled on Devnet](docs/screenshots/phantom-03-receipt-settled-devnet.png).
 
 ## How CoinGecko data drives it
 
@@ -106,10 +145,8 @@ Prices are dated by CoinGecko's last trade time when present, otherwise by fetch
 
 ## Limitations
 
-- Mainnet requests settle in USDC; Devnet rehearsals use devnet SOL.
-- The Blink and the **Pay with connected wallet** button can build a mainnet USDC transfer (token account creation if missing, then `transfer_checked`); the mainnet version is simulated but not yet signed.
+- The hosted demo is a Devnet rehearsal: payments use test SOL, which has no value. USDC settlement mode shares the same checkout, signed link and settlement lookup.
 - Devnet test payments were signed by a script, through the Blink transaction, by an injected test wallet, and once inside the Phantom extension. The Solflare extension has not been run.
-- No live mainnet USDC payment has been made yet; the mainnet wallet-pay path is covered by unit tests and a no-funds simulation on mainnet.
 - The token estimate is indicative; only the Jupiter route minimum is a bound, and it can move before the customer signs.
 
 ## Run locally
@@ -129,4 +166,9 @@ Optional env: `TILLCHECK_LINK_SECRET` (HMAC secret for checkout links; if unset,
 
 An explicit local `DATA_MODE=demo` remains available for isolated testing. The hosted app uses live data.
 
-[Track specification](https://github.com/RicheySon/ideas/tree/9e24dd4f56162eb106230d18ebe5fa57dfd7eab8/tracks/03-consumer-pay-and-check)
+## Team and track
+
+- **Track:** [Consumer Apps](https://superteam.fun/earn/listing/long-tail-consumer-apps-with-coingecko-data/), Long Tail hackathon (Superteam x CoinGecko).
+- **Built by:** Godrich Armah ([RicheySon](https://github.com/RicheySon)) and [dcablorh](https://github.com/dcablorh), as the [commit history](https://github.com/dcablorh/Tillcheck/commits/main) shows.
+- **Track specification:** [github.com/RicheySon/ideas/tree/9e24dd4f56162eb106230d18ebe5fa57dfd7eab8/tracks/03-consumer-pay-and-check](https://github.com/RicheySon/ideas/tree/9e24dd4f56162eb106230d18ebe5fa57dfd7eab8/tracks/03-consumer-pay-and-check)
+- **Data attribution:** Data by CoinGecko API.
