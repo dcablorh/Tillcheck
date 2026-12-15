@@ -1,8 +1,7 @@
 # Tillform redesign review
 
-Tillform is a working product name for the existing Tillcheck project. Repository,
-deployment and hackathon identifiers have not changed. This is a private source
-candidate, not a deployed website or a trademark claim.
+Tillform is the product name for the Tillcheck repository. The repository, deployment and
+hackathon identifiers keep the original `Tillcheck` slug. No trademark clearance is claimed.
 
 | Route | Review |
 | --- | --- |
@@ -22,8 +21,9 @@ The existing backend computes all amounts, holds the signed link expiry, and
 provides the live-versus-fixture distinction. This redesign only adds browser
 route/asset handling to the server. Demo data cannot connect a wallet, show
 an actionable QR, request settlement, or become a substitute for missing live data.
-Live wallet handoffs and backend checks remain explicit and unchanged. No
-live CoinGecko/Jupiter/Solana traffic or real wallet was used for this review.
+Live wallet handoffs and backend checks remain explicit and unchanged. The design review itself
+used no live CoinGecko, Jupiter or Solana traffic and no real wallet; live checks and Devnet
+payments are documented in the README evidence section.
 
 Local check: run `npm test` and `npm start`. With Chromium and Playwright available,
 run `node scripts/smoke-tillform.cjs` (overrides: `PLAYWRIGHT_MODULE`,

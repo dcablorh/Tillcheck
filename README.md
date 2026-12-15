@@ -19,6 +19,8 @@
 
 Tillform lets a merchant **price an invoice in cedis or another supported currency and ask to receive a fixed amount of USDC on Solana**. It creates a shareable checkout link and QR, checks whether a customer's proposed token route would deliver enough, and looks for the actual payment on-chain before marking the invoice paid.
 
+Tillform is the product name. The repository and the Vercel project keep the original `Tillcheck` slug.
+
 Submitted to the Superteam Earn **Long Tail** hackathon (Superteam x CoinGecko). Data by CoinGecko API.
 
 ## Why it matters
